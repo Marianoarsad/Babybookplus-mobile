@@ -29,14 +29,14 @@ change was necessary. The original `front-end/` was not changed.
 Stop the migrated Metro terminal with Ctrl+C, then run:
 
 ```bash
-cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBookPlus'
+cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBook-Mobile'
 npm start -- --clear
 ```
 
 In a second Git Bash terminal:
 
 ```bash
-cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBookPlus'
+cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBook-Mobile'
 npm run android:open
 ```
 

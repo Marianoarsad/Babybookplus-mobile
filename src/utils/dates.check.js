@@ -42,9 +42,17 @@ const originalTimezone = process.env.TZ;
 for (const timezone of ["Asia/Manila", "America/Los_Angeles", "Pacific/Kiritimati"]) {
     process.env.TZ = timezone;
     eq(`date-only stays January 1 in ${timezone}`, M.fullMonthDate("2026-01-01"), "January 1 2026");
+    for (const year of ["0000", "0099", "1900", "2028", "2100"]) for (let month = 1; month <= 12; month++) {
+        const value = `${year}-${String(month).padStart(2, "0")}-15`, date = new Date(`${value}T00:00:00`);
+        const shortMonth = date.toLocaleDateString("en-US", { month: "short" });
+        eq(`short month contract ${timezone} ${value}`, M.shortDate(value), `15 ${shortMonth} ${date.getFullYear()}`);
+        eq(`compact month contract ${timezone} ${value}`, M.compactDate(value, true), `15 ${shortMonth} ${date.getFullYear()}`);
+        eq(`long month contract ${timezone} ${value}`, M.fullMonthDate(value), `${date.toLocaleDateString("en-US", { month: "long" })} 15 ${year}`);
+    }
 }
 if (originalTimezone === undefined) delete process.env.TZ;
 else process.env.TZ = originalTimezone;
+eq("custom month formatter remains supported", M.shortDate("2026-11-11", date => `custom-${date.getMonth()}`), "11 custom-10 2026");
 const currentYear = new Date().getFullYear();
 const pastYear = currentYear - 1;
 eq("compactDate", M.compactDate(`${currentYear}-09-04`), "4 Sep");

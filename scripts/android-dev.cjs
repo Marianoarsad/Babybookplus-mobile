@@ -28,8 +28,8 @@ function apiPorts(apiBase) {
 async function checkServices(request = fetch, apiBase = require('../src/utils/apiConfig.cjs').API_BASE_URL) {
   const local = apiPorts(apiBase).length > 0;
   for (const [url, instruction, expected, timeout] of [
-    ['http://localhost:8083/status', 'In BabyBookPlus, run npm start.', 'packager-status:running', 3000],
-    [`${apiBase}/api/health`, local ? 'In back-end, run npm run dev.' : 'Check the hosted API connection; the service may be waking up.', 'babybook-api', local ? 3000 : 60000],
+    ['http://localhost:8083/status', 'In BabyBook-Mobile, run npm start.', 'packager-status:running', 3000],
+    [`${apiBase}/api/health`, local ? 'In BabyBook-Web/back-end, run npm run dev.' : 'Check the hosted API connection; the service may be waking up.', 'babybook-api', local ? 3000 : 60000],
   ]) {
     try {
       const response = await request(url, {signal: AbortSignal.timeout(timeout)});

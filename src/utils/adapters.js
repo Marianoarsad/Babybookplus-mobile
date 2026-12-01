@@ -289,6 +289,15 @@ export function checkupToApp(c) {
     };
 }
 
+// Keep the seed script's marker available for edits while showing only the note.
+function galleryNoteToApp(note, kind) {
+    const description = note || "";
+    const marker = /^\[gallery-category-demo:v1:(memory|milestone):(?:social|language|cognitive|motor)\] /.exec(description);
+    return marker?.[1] === kind
+        ? { description: description.slice(marker[0].length), demoNotePrefix: marker[0] }
+        : { description };
+}
+
 // Backend milestone row -> app milestone shape (Growth checklist + Gallery).
 //
 // `ageAchieved` is the child's age when it happened. It was queried, encrypted,
@@ -304,7 +313,7 @@ export function milestoneToApp(m) {
         date: m.date_recorded ? String(m.date_recorded).slice(0, 10) : "",
         ageAchieved: m.age_achieved || "",
         developmentCategory: m.development_category || "",
-        description: m.description || "",
+        ...galleryNoteToApp(m.description, "milestone"),
         photoUrl: m.photo_url || "",
     };
 }
@@ -383,7 +392,7 @@ export function memoryToApp(m) {
         isFavorite: !!m.is_favorite,
         developmentCategory: m.development_category || "",
         title: m.caption || "Memory",
-        description: m.notes || "",
+        ...galleryNoteToApp(m.notes, "memory"),
         date: m.date_recorded ? String(m.date_recorded).slice(0, 10) : "",
         photoUrl: m.photo_url || "",
     };

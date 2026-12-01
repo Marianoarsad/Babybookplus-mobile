@@ -48,7 +48,7 @@ export function FeedingSummaryMetrics({ summary }) {
     const tiles = [
         { key: "milk", label: "Milk feeds", value: String(summary.milkEntries) },
         { key: "solid", label: "Solid meals", value: String(summary.solidFoodEntries) },
-        { key: "volume", label: "Logged milk volume", value: volume == null ? "Not logged" : volume < 0.1 ? "<0.1 mL" : `${Number(volume.toFixed(1))} mL` },
+        { key: "volume", label: "Volume", value: volume == null ? "Not logged" : volume < 0.1 ? "<0.1 mL" : `${Number(volume.toFixed(1))} mL` },
         { key: "time", label: "Last feed", value: shortTime(summary.lastFeedingTime) || "Not logged" },
     ];
     const groups = [];

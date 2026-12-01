@@ -1,11 +1,13 @@
+import { compareRecordDates } from './compareRecordDates.cjs';
 // Select each metric independently; a later partial record must not erase a reading.
 export function latestProfileMeasurements(rows = []) {
+    const compareId = new Intl.Collator(undefined, { numeric: true }).compare;
     const sorted = rows.filter(row => {
         const date = String(row.date_recorded || "").slice(0, 10);
         return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))
             && new Date(date).toISOString().slice(0, 10) === date;
-    }).slice().sort((a, b) => String(b.date_recorded).localeCompare(String(a.date_recorded))
-        || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
+    }).slice().sort((a, b) => compareRecordDates(String(b.date_recorded), String(a.date_recorded))
+        || compareId(String(b.id), String(a.id)));
     return [
         ["weight", "Weight", "weight", "kg"],
         ["height", "Height", "height", "cm"],

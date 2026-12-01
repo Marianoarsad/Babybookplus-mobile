@@ -26,6 +26,7 @@ const mock = name => {
     if (name === "react-native") return native;
     if (name === "@expo/vector-icons") return { Ionicons: "Ionicons" };
     if (name === "./RecordIcon") return { MilkIcon: "MilkIcon", SolidFoodIcon: "SolidFoodIcon" };
+    if (name === "./ProfileVisuals") return { ProfileViewAllButton: "ProfileViewAllButton" };
     if (name.endsWith("ThemeContext")) return { useTheme: () => ({ colors: palette }) };
     if (name.endsWith("theme")) return themeModule.exports;
     if (name.endsWith("dates")) return { durationText: value => `${value} min`, shortTime: value => value };
@@ -61,6 +62,8 @@ for (palette of palettes) {
     assert(!rows[1].props.accessibilityLabel.includes("mL"));
     assert(rows[2].props.accessibilityLabel.includes("12 min"));
     rows[1].props.onPress(); assert.equal(opened, "s1");
+    assert.equal(tree.props.action.type, "ProfileViewAllButton");
+    assert.equal(tree.props.action.props.accessibilityLabel, "View all nutrition records");
     tree.props.action.props.onPress();
     assert(walk(tree).some(node => node.props.accessibilityLabel === "4 feeds logged today"));
     body.props.onLayout({ nativeEvent: { layout: { width: 256 } } });

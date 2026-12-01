@@ -56,12 +56,16 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
     const [categoryAnchor, setCategoryAnchor] = useState(null);
     const categoryTrigger = useRef(null);
 
+    const photoAttempt = useRef({ current: null });
+    const [recovering, setRecovering] = useState(false);
     const editing = !!editMemory;
     const isMilestone = (editing ? recordKind : kind) === "milestone";
     const saveRecord = useRecordSave(visible, profile.id, isMilestone ? "milestones" : "memories", editMemory?.id);
     const active = useRef(false), pending = useRef(false);
     useEffect(() => {
         active.current = visible;
+        photoAttempt.current = { current: null };
+        setRecovering(false);
         setCategoryAnchor(null);
         setCategoryError("");
         if (visible) {
@@ -110,6 +114,7 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
 
     const handleSave = async () => {
         if (pending.current) return;
+        const attempt = photoAttempt.current;
         const name = (isMilestone ? title : caption).trim();
         if (!name) {
             toast.error(isMilestone ? "Please enter a milestone" : "Please enter a caption");
@@ -123,10 +128,11 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
         setSaving(true);
         try {
             if (editing) {
+                const savedNotes = ((editMemory.demoNotePrefix || "") + notes) || null;
                 const fields = isMilestone
-                    ? { title: name, description: notes || null, date_recorded: date || null,
+                    ? { title: name, description: savedNotes, date_recorded: date || null,
                         ...(date !== editMemory.date ? { age_achieved: ageAtDate(profile.dateOfBirth, date) || null } : {}) }
-                    : { caption: name, notes: notes || null, date_recorded: date || null };
+                    : { caption: name, notes: savedNotes, date_recorded: date || null };
                 const saved = await saveRecord({ ...fields, development_category: category || null });
                 if (!active.current) return;
                 onSaved?.((isMilestone ? milestoneToApp : memoryToApp)(saved), recordKind);
@@ -144,14 +150,15 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
                     age_achieved: ageAtDate(profile.dateOfBirth, date || todayLocal()) || null,
                 };
                 const saved = photoUri
-                    ? await api.createMilestoneWithPhoto(profile.id, fields, photoUri)
+                    ? await (attempt.current ? attempt.current() : api.createMilestoneWithPhoto(profile.id, fields, photoUri, attempt))
                     : await saveRecord({ ...fields, photo_url: null });
+                if (!active.current || photoAttempt.current !== attempt) return;
                 if (onSaved) onSaved(milestoneToApp(saved), "milestone");
                 toast.success("Milestone saved");
             } else {
                 const date_recorded = date || todayLocal();
                 const saved = photoUri
-                    ? await api.uploadMemory(profile.id, { photoUri, caption: name, notes, date_recorded, development_category: category || null })
+                    ? await (attempt.current ? attempt.current() : api.uploadMemory(profile.id, { photoUri, caption: name, notes, date_recorded, development_category: category || null }, attempt))
                     : await saveRecord({
                           caption: name,
                           notes: notes || null,
@@ -159,6 +166,7 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
                           date_recorded,
                           development_category: category || null,
                       });
+                if (!active.current || photoAttempt.current !== attempt) return;
                 if (onSaved) onSaved(memoryToApp(saved), "memory");
                 toast.success("Memory saved");
             }
@@ -166,6 +174,7 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
             // instead of vanishing.
             if (active.current) { reset(); onClose(); }
         } catch (e) {
+            if (active.current && photoAttempt.current === attempt) setRecovering(!!attempt.current);
             if (active.current) toast.error(e.message || (isMilestone ? "Could not save milestone" : "Could not save memory"));
         } finally {
             pending.current = false;
@@ -182,6 +191,7 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
         <RecordFormSheet creationKey={"memory"} visible={visible} title={editing ? `Edit ${isMilestone ? "Milestone" : "Memory"}` : "Add to Gallery"}
             onClose={onClose} onSubmit={handleSave} busy={saving}
             cancelLabel={t("cancel")} submitLabel={t("save")}>
+            {recovering ? <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>The photo save could not be confirmed. Tap Save to check the original submission.</Text> : (
             <RecordFormGroup>
 
                         {/* Which kind of entry — the only choice that changes
@@ -312,6 +322,7 @@ export default function AddMemoryModal({ visible, profile, milestones = [], edit
                             )}
 
             </RecordFormGroup>
+            )}
         </RecordFormSheet>
     );
 }

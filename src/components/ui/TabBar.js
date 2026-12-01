@@ -92,6 +92,7 @@ function TabItem({ tab, label, active, reduceMotion, colors, mode, styles, onSel
 }
 
 export default function TabBar({ activeView, onSelect, onLayout, blurTarget }) {
+    const Surface = Platform.OS === "android" ? View : BlurView;
     const { colors, scheme, mode } = useTheme();
     const { t } = useLanguage();
     const insets = useSafeAreaInsets();
@@ -137,11 +138,11 @@ export default function TabBar({ activeView, onSelect, onLayout, blurTarget }) {
     const labels = [t("navDashboard"), t("navHealth"), t("navGrowth"), t("navNutrition"), t("navCalendar")];
     return <View pointerEvents="box-none" style={[styles.bar, { left: insets.left, right: insets.right, minHeight: TAB_BAR_BASE_HEIGHT + insets.bottom, paddingBottom: space.md + insets.bottom }]} onLayout={onLayout}>
         <View style={styles.glassShadow}>
-            <BlurView
-                blurTarget={blurTarget}
-                blurMethod={Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined}
-                intensity={80}
-                tint={scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
+            <Surface
+                {...(Platform.OS === "android" ? { testID: "navbar-frosted-surface" } : {
+                    blurTarget, intensity: 80,
+                    tint: scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight",
+                })}
                 style={styles.glass}
             >
                 <Gradient pointerEvents="none" colors={colors.navbar.gradient} style={styles.glassTint} />
@@ -162,7 +163,7 @@ export default function TabBar({ activeView, onSelect, onLayout, blurTarget }) {
                     {TAB_KEYS.map((tab, position) => <TabItem key={tab} tab={tab} label={labels[position]}
                         active={index === position} reduceMotion={reduceMotion} colors={colors} mode={mode} styles={styles} onSelect={onSelect} />)}
                 </View>
-            </BlurView>
+            </Surface>
         </View>
     </View>;
 }
@@ -171,6 +172,7 @@ const makeStyles = (colors) => StyleSheet.create({
     bar: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20, paddingTop: space.sm, paddingHorizontal: space.md },
     glassShadow: { borderRadius: GLASS_RADIUS, borderCurve: "continuous", boxShadow: colors.navbar.shadow },
     glass: { overflow: "hidden", borderRadius: GLASS_RADIUS, borderCurve: "continuous",
+        ...(Platform.OS === "android" ? { backgroundColor: colors.pageGradient[1] } : {}),
         borderWidth: 1, borderColor: colors.navbar.rim },
     glassTint: { ...StyleSheet.absoluteFill },
     glassHighlight: { position: "absolute", top: 1, left: 24, right: 24, height: 1,

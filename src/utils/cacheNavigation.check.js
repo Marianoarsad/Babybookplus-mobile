@@ -145,10 +145,16 @@ async function check() {
             if (name === "./GeneralSettings") return { LEAD_TIME_KEY: "lead", LEAD_TIME_OPTIONS: [{ key: "1", label: "1 day before" }] };
             if (name.endsWith("/adapters")) return load("utils/adapters.js", (dependency) =>
                 ["./numericInput.cjs", "./conditions.cjs"].includes(dependency) ? require(dependency) : assert.fail(dependency));
-            if (/\/(search|dates|shareStore|relationship)$/.test(name)) return load(`utils/${name.split("/").at(-1)}.js`);
+            if (/\/(search|dates|shareStore|relationship)$/.test(name)) return load(`utils/${name.split("/").at(-1)}.js`, dependency => dependency === './compareRecordDates.cjs' ? require('./compareRecordDates.cjs') : assert.fail(dependency));
             if (/\/(Avatar|Gradient|KeyboardAvoider|GrowthIcon|MedicationIcon|VaccineIcon|HospitalStayIcon|QrCodeView|ShowMore|TipStrip|PulseLoader|Field|PlanDetail|ProfileSettingsIcon|InfoCallout)$/.test(name)) return name.split("/").at(-1);
             if (name === '../utils/shareQr.cjs') return require('./shareQr.cjs');
+            if (name.endsWith('/compareRecordDates.cjs')) return require('./compareRecordDates.cjs');
             if (name.endsWith("/NeumorphicCard")) return {__esModule:true,default:"NeumorphicCard"};
+            if (name.endsWith('/useIndexedSearch')) return {__esModule: true, default: (items, query) => {
+                const {prepareSearch, matchSearch} = require('./searchIndex.cjs');
+                const finish = iterator => {let next; do {next = iterator.next();} while (!next.done); return next.value;};
+                return {results: query ? finish(matchSearch(finish(prepareSearch(items)), query)) : [], searching: false};
+            }};
             return assert.fail(`Unexpected screen import ${name}`);
         }).default;
         return { render: (overrides = {}) => ui.render(() => component({ profile: { id: "child", name: "Baby", dateOfBirth: "2020-02-18" },
@@ -167,6 +173,17 @@ async function check() {
     assert(text(search.render()).includes("MMR"), "Cached matching records appear while refreshing");
     failures = ["vaccinations"]; refreshing = false;
     assert(text(search.render()).includes("MMR"), "Refresh failures do not erase matching cached records");
+    store.reset(); refreshing = true; failures = [];
+    const activity = screen('components/AllActivity.js');
+    assert(walk(activity.render(), node => node.type === 'Skeleton'), 'Unknown activity retains its scoped skeleton');
+    refreshing = false; failures = ['nutrition'];
+    assert(walk(activity.render(), node => node.type === 'Empty').props.message.includes('unavailable'), 'Failed activity reads do not fabricate empty history');
+    for (const resource of ['vaccinations', 'checkups', 'nutrition', 'milestones']) seed('child', resource, []);
+    failures = []; assert(walk(activity.render(), node => node.type === 'Empty').props.message.includes('No activity'));
+    seed('child', 'checkups', [{id: 42, checkup_date: '2026-01-01', title: 'Retained checkup'}]);
+    failures = ['nutrition']; refreshing = true;
+    assert(text(activity.render()).includes('Retained checkup'), 'Partial activity failure preserves known records');
+    assert(!text(activity.render({profile: {id: 'other'}})).includes('Retained checkup'), 'Activity is isolated by child');
     const profile = screen("components/settings/ViewProfile.js");
     failures = []; refreshing = true;
     assert(walk(profile.render(), (node) => node.type === "Skeleton"));

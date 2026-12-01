@@ -42,6 +42,24 @@ export const ProfileControl = React.forwardRef(function ProfileControl({ kind = 
     </Pressable>;
 });
 
+export function ProfileViewAllButton({ onPress, accessibilityLabel, testID }) {
+    const { colors } = useTheme();
+    const { width } = useWindowDimensions();
+    const wide = width >= 700;
+    const wrap = Platform.OS === "web" ? { overflowWrap: "anywhere" } : {};
+    const accent = colors.profileSurface.accent;
+
+    return <ProfileControl radius={23} onPress={onPress} accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel} testID={testID}
+        style={{ alignSelf: "flex-start", flexShrink: 0, width: wide ? 132 : width < 360 ? 96 : 108,
+            flexDirection: "row", alignItems: "center", justifyContent: "center",
+            paddingHorizontal: wide ? 10 : 6, paddingVertical: 8, gap: wide ? 6 : 4 }}>
+        <Text style={{ ...type.label, ...wrap, fontSize: wide ? 14 : 13, lineHeight: wide ? 18 : 17,
+            color: accent, flexShrink: 1, minWidth: 0, textAlign: "center" }}>View All</Text>
+        <Ionicons name="chevron-forward" size={wide ? 17 : 14} color={accent} />
+    </ProfileControl>;
+}
+
 export function ProfileIcon({ kind, name, tone = "blue", size = 44, showBackground = true }) {
     const { colors } = useTheme();
     const p = colors.profileSurface;

@@ -1012,7 +1012,7 @@ async function main() {
     }
     assert(fs.readFileSync(path.join(__dirname, "NutritionTracker.js"), "utf8").includes('from "./ui/SolidFoodsCard"'));
     assert(fs.readFileSync(path.join(__dirname, "ui/SolidFoodsCard.js"), "utf8").includes('solidFoodStats(solids,'), "Parent dashboard retains the shared food overview calculations");
-    const snapshotSource = fs.readFileSync(path.resolve(appRoot, "../../back-end/src/utils/snapshot.js"), "utf8");
+    const snapshotSource = fs.readFileSync(path.resolve(appRoot, "../../BabyBook-Web/back-end/src/utils/snapshot.js"), "utf8");
     assert(snapshotSource.includes("SELECT id, height, weight, head_circumference, date_recorded, measured_at FROM growth_records WHERE child_id = $1 ORDER BY date_recorded DESC, id DESC"));
     const snapshotModule = { exports: {} }; let snapshotQuery;
     new Function("require", "module", "exports", snapshotSource)((name) => {

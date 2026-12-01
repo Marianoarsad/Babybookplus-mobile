@@ -13,7 +13,7 @@ function load(file, mocks, globals = {}) {
     const exports = {};
     const code = transformSync(fs.readFileSync(file, 'utf8'), { filename: file, configFile: false, babelrc: false,
         plugins: [...(file.endsWith('.ts') ? ['@babel/plugin-transform-typescript'] : []), '@babel/plugin-transform-modules-commonjs'] }).code;
-    vm.runInNewContext(code, { exports, Blob, Uint8Array, TextEncoder, ...globals, require: name => {
+    vm.runInNewContext(code, { exports, Blob, Uint8Array, TextEncoder, AbortController, setTimeout, clearTimeout, ...globals, require: name => {
         assert(name in mocks, `Unexpected import: ${name}`); return mocks[name];
     } });
     return exports;

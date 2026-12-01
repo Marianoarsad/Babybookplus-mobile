@@ -231,8 +231,21 @@ const render = (changes = {}) => state.render(TabBar, props = { ...props, ...cha
         }
     }
     platform = "android";
-    tree = render();
-    assert.equal(glass(tree).props.blurMethod, "dimezisBlurViewSdk31Plus");
+    for (const gender of ['boy', 'girl', 'neutral']) for (const mode of ['light', 'dark']) {
+        colors = theme.paletteFor(undefined, gender, mode); scheme = mode; themeMode = gender;
+        tree = render();
+        assert.equal(glass(tree), null, 'Android navigation never instantiates live blur');
+        const surface = find(tree, node => node.props?.testID === 'navbar-frosted-surface');
+        assert.equal(surface.type, 'View');
+        assert.equal(surface.props.style.backgroundColor, colors.pageGradient[1]);
+        assert.equal(surface.props.style.borderRadius, 44);
+        assert.equal(surface.props.blurTarget, undefined);
+        for (const stop of colors.navbar.gradient) {
+            const base = composite(stop, rgb(colors.pageGradient[1]));
+            assert(contrast(rgb(colors.navbar.inactiveLabel), base) >= 4.5);
+            for (const selected of colors.navbar.selectedGradient) assert(contrast(rgb(colors.navbar.activeLabel), composite(selected, base)) >= 4.5);
+        }
+    }
     platform = "ios";
     const springCount = () => animationLog.filter((animation) => animation.kind === "spring").length;
     let beforeSprings = springCount();

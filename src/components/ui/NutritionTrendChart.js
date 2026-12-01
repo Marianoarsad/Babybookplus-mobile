@@ -1,3 +1,4 @@
+import ChartDetailButton from "./ChartDetailButton";
 import React, { useId, useMemo, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop, Text as SvgText } from "react-native-svg";
@@ -40,6 +41,8 @@ export default function NutritionTrendChart({
     loading,
     headerControl,
     headerIcon,
+    onViewDetail,
+    detailAccessibilityLabel,
 }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -205,8 +208,8 @@ export default function NutritionTrendChart({
                     <Text style={styles.averageCaption}>Average per {granularity || "period"}</Text>
                 </View>
                 </View>
-                {headerControl}
             </View>
+            {headerControl ? <View style={styles.controlRow}>{headerControl}</View> : null}
             {loading && !points.length ? <Text style={styles.empty}>Loading…</Text> : !points.length ? <Text style={styles.empty}>{emptyMessage}</Text> : <View
                 accessible
                 accessibilityLabel={`${title} ${chartKind}`}
@@ -344,6 +347,7 @@ export default function NutritionTrendChart({
                     </Svg>
                 ) : null}
             </View>}
+            {onViewDetail ? <ChartDetailButton onPress={onViewDetail} accessibilityLabel={detailAccessibilityLabel} /> : null}
         </View>
     );
 }
@@ -361,6 +365,7 @@ const makeStyles = (colors) => StyleSheet.create({
         marginTop: 0,
     },
     averageCopy: { flex: 1, minWidth: 0 },
+    controlRow: { alignItems: "flex-start", marginBottom: space.md },
     average: {
         ...type.title,
         color: colors.text,

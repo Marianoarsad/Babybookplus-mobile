@@ -1,3 +1,4 @@
+import ChartDetailButton from "./ui/ChartDetailButton";
 import React, { useState, useMemo, useRef, useEffect, useContext, useCallback } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +8,7 @@ import { useLanguage } from "../context/LanguageContext";
 import ScrollContext from "../context/ScrollContext";
 import { radius, space, shadow, type, MIN_TOUCH } from "../theme";
 import PercentileChart from "./PercentileChart";
+import { compareRecordDates } from "../utils/compareRecordDates.cjs";
 import AnchoredMenu, { AnchoredMenuItem } from "./ui/AnchoredMenu";
 import Gradient from "./ui/Gradient";
 import GlassLighting from "./ui/GlassLighting";
@@ -68,14 +70,16 @@ export default function GrowthChart({
     const active = METRICS.find((m) => m.key === metric);
     const growthTracking = appearance === "growthTracking";
     const material = colors.growthSurface.metric[metric];
-    const visibleMeasurements = useMemo(() => (rows || []).filter(row => {
-        const date = row.date_recorded ? String(row.date_recorded).slice(0, 10) : null;
-        const value = Number(row[active.field]);
-        return date && Number.isFinite(value) && value > 0
-            && ageInDays(dateOfBirth, date) != null
-            && (!dateWindow || (date >= dateWindow.from && date <= dateWindow.to));
-    }).sort((a, b) => String(b.date_recorded).slice(0, 10).localeCompare(String(a.date_recorded).slice(0, 10))
-        || Number(b.id || 0) - Number(a.id || 0)), [rows, active.field, dateOfBirth, dateWindow]);
+    const visibleMeasurements = useMemo(() => {
+        return (rows || []).filter(row => {
+            const date = row.date_recorded ? String(row.date_recorded).slice(0, 10) : null;
+            const value = Number(row[active.field]);
+            return date && Number.isFinite(value) && value > 0
+                && ageInDays(dateOfBirth, date) != null
+                && (!dateWindow || (date >= dateWindow.from && date <= dateWindow.to));
+        }).sort((a, b) => compareRecordDates(String(b.date_recorded).slice(0, 10), String(a.date_recorded).slice(0, 10))
+            || Number(b.id || 0) - Number(a.id || 0));
+    }, [rows, active.field, dateOfBirth, dateWindow]);
     const latest = visibleMeasurements[0];
     const openMetricMenu = () => {
         metricTriggerRef.current?.measureInWindow((x, y, width, height) => {
@@ -201,17 +205,7 @@ export default function GrowthChart({
 
             </View>
 
-            {onViewDetail ? (
-                <TouchableOpacity
-                    style={styles.detailButton}
-                    onPress={onViewDetail}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("growthViewDetail")}
-                >
-                    <Text style={styles.detailButtonText}>{t("growthViewDetail")}</Text>
-                    <Ionicons name="arrow-forward" size={17} color={colors.primary} />
-                </TouchableOpacity>
-            ) : null}
+            {onViewDetail ? <ChartDetailButton onPress={onViewDetail} /> : null}
 
         </Card>
     );
@@ -289,17 +283,5 @@ const makeStyles = (colors) =>
         tabTextActive: { color: colors.onAccent },
         emptyState: { paddingVertical: space.lg, alignItems: "center" },
         emptyText: { ...type.caption, color: colors.textMuted, textAlign: "center" },
-        detailButton: {
-            minHeight: MIN_TOUCH,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: space.xs,
-            marginTop: space.md,
-            paddingTop: space.sm,
-            borderTopWidth: 1,
-            borderTopColor: colors.hairline,
-        },
-        detailButtonText: { textAlign: "center", ...type.label, color: colors.primary },
 
     });

@@ -147,10 +147,17 @@ for (colors of [...Object.values(theme.PALETTES), ...Object.values(theme.DARK_PA
     for (const width of [200, 255, 310, 600]) {
         reset();
         const props = { title: "Milk", unit: "feeds", bars, average: 10 / 7, granularity: "day", color: colors.nutritionSurface.series,
-            dateWindow: { from: "2026-10-01", to: "2026-10-07" }, emptyMessage: "No entries", headerIcon: "Artwork" };
+            dateWindow: { from: "2026-10-01", to: "2026-10-07" }, emptyMessage: "No entries", headerIcon: "Artwork", headerControl: "Measure filter" };
         let tree = draw(Chart, props);
         nodes(tree).find(n => n.props.onLayout).props.onLayout({ nativeEvent: { layout: { width } } });
         tree = draw(Chart, props);
+        const filterRow = tree.children.find(node => node.children?.includes("Measure filter"));
+        const plot = tree.children.find(node => node.props?.onLayout);
+        assert(filterRow && tree.children.indexOf(filterRow) > 1 && tree.children.indexOf(filterRow) < tree.children.indexOf(plot),
+            "Milk measure filter occupies a separate flow row below the header and above the plot");
+        assert.equal(filterRow.props.style.position, undefined, "The filter cannot overlay the chart");
+        assert(!nodes(draw(Chart, { ...props, headerControl: null })).some(node => node.props?.style === filterRow.props.style),
+            "Food charts without a measure filter do not gain a blank control row");
         const svg = nodes(tree).find(n => n.type === "Svg");
         assert.equal(svg.props.width, width); assert.equal(svg.props.height, 216);
         for (const title of ["Milk", "Food"]) {

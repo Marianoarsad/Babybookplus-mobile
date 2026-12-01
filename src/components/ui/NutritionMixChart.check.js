@@ -87,7 +87,7 @@ for (colors of [...Object.values(theme.PALETTES), ...Object.values(theme.DARK_PA
         assert(tree.props.accessibilityLabel.includes("not nutritional intake")); chart.unmount();
         const metrics = renderer(Metrics); let tiles = metrics.draw({ summary: fixture }); find(tiles, "feeding-summary-metrics").props.onLayout({ nativeEvent: { layout: { width } } }); tiles = metrics.draw({ summary: fixture });
         assert.equal(text(find(tiles, "feeding-summary-milk")).trim(), "Milk feeds 4");
-        assert.equal(text(find(tiles, "feeding-summary-volume")).trim(), "Logged milk volume 540 mL");
+        assert.equal(text(find(tiles, "feeding-summary-volume")).trim(), "Volume 540 mL");
         assert(text(find(tiles, "feeding-summary-time")).includes("7:13 PM"));
         const columns = (width - 10) / 2 < 104 * fontScale ? 1 : 2;
         assert.equal(tiles.children.length, 4 / columns); assert(tiles.children.every(row => row.children.length === columns));
@@ -96,6 +96,15 @@ for (colors of [...Object.values(theme.PALETTES), ...Object.values(theme.DARK_PA
         const legend = renderer(chartModule.NutritionMixLegend); tree = legend.draw({ summary: fixture }); find(tree, "feeding-legends").props.onLayout({ nativeEvent: { layout: { width } } }); tree = legend.draw({ summary: fixture });
         const legendColumns = width >= 600 * fontScale ? 4 : width < 240 * fontScale ? 1 : 2;
         assert.equal(tree.children.length, 4 / legendColumns);
+        for (const key of ["breastmilk", "formula", "mixed", "solid"]) {
+            const item = find(tree, `feeding-legend-${key}`);
+            assert.deepEqual(item.children.map(child => child.type), ["Gradient", "Text"]);
+            const label = item.children[1];
+            assert.match(text(label).replace(/\s+/g, " "), /^(Milk|Formula|Mixed|Solid Food) \d+%$/);
+            assert.equal(label.children.at(-1).type, "Text");
+            assert.equal(item.props.style.boxShadow, undefined);
+            assert.equal(item.props.style.backgroundColor, undefined);
+        }
         assert(text(find(tree, "feeding-legend-formula")).includes("57%")); assert(text(find(tree, "feeding-legend-solid")).includes("43%"));
         assert(text(find(tree, "feeding-legend-breastmilk")).includes("0%")); legend.unmount();
     }

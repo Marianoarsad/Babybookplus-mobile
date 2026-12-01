@@ -10,7 +10,7 @@ const activity = require("./apiActivity.cjs");
 let fetchImpl;
 let tokenLookup = async () => null;
 const exportsApi = {};
-vm.runInNewContext(code, { exports: exportsApi, process: { env: {} }, fetch: (...args) => fetchImpl(...args),
+vm.runInNewContext(code, { exports: exportsApi, process: { env: {} }, AbortController, setTimeout, clearTimeout, fetch: (...args) => fetchImpl(...args),
     require: (name) => {
         if (name === "react-native") return { Platform: { OS: "web" } };
         if (name === "./recordStore.cjs") return store;

@@ -13,6 +13,7 @@ import { api } from "../utils/api";
 import { useRecordCache, useScreenRefresh, useSessionEpoch } from "../utils/useRecords";
 import { storage } from "../utils/storageAdapter";
 import { addRecentSearch, searchSuggestions } from "../utils/search";
+import useIndexedSearch from "../utils/useIndexedSearch";
 import { shortDate } from "../utils/dates";
 import {
     vaccinationToApp,
@@ -133,10 +134,7 @@ export default function Search({ profile, onNavigate }) {
 
     const refreshControl = useRefreshControl(refreshing, refresh);
     const normalizedQuery = query.trim().toLowerCase();
-    const results = useMemo(() => {
-        if (!normalizedQuery) return [];
-        return items.filter((item) => item.searchText.toLowerCase().includes(normalizedQuery)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-    }, [items, normalizedQuery]);
+    const { results, searching } = useIndexedSearch(items, normalizedQuery);
     const suggestions = useMemo(() => searchSuggestions(items, CATEGORIES.map((category) => t(category.labelKey))), [items, t]);
     const rememberSearch = useCallback((term) => {
         const next = addRecentSearch(history, term);
@@ -236,7 +234,7 @@ export default function Search({ profile, onNavigate }) {
                         </View>
                         {results.length ? (
                             null
-                        ) : refreshing && !completeIndex ? <AppointmentsSkeleton /> : (
+                        ) : searching || (refreshing && !completeIndex) ? <AppointmentsSkeleton /> : (
                             <EmptyStateCard message={completeIndex
                                 ? `${t("searchNoMatches")} “${query.trim()}”.`
                                 : t("screenDataUnavailable")} icon="search-outline" />

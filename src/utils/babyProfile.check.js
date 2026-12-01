@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const source = fs.readFileSync(require.resolve("./babyProfile.js"), "utf8").replace(/export function/g, "function");
-const { latestProfileMeasurements: latest, commonMeasurementDate: common } = new Function(source + ";return {latestProfileMeasurements,commonMeasurementDate}")();
+const source = fs.readFileSync(require.resolve("./babyProfile.js"), "utf8").replace(/^import .*;\r?\n/gm, "").replace(/export function/g, "function");
+const { latestProfileMeasurements: latest, commonMeasurementDate: common } = new Function("compareRecordDates", source + ";return {latestProfileMeasurements,commonMeasurementDate}")(require('./compareRecordDates.cjs').compareRecordDates);
 const rows = [
  {id: 1, date_recorded: "2026-01-01", weight: "7.80", height: 68, head_circumference: "49.7"},
  {id: 2, date_recorded: "2026-01-03", weight: 8, height: "", head_circumference: 0},

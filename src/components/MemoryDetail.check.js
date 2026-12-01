@@ -10,7 +10,8 @@ const profile = { id: "1", dateOfBirth: "2025-11-18" };
 const sample = { id: 7, caption: "First Bike Ride", notes: "Practiced pedaling with Papa.", date_recorded: "2029-02-28", photo_url: "original:photo", is_favorite: false };
 const element = (type, props, ...children) => ({ type, props: { ...props, children: children.flat(Infinity).filter(child => child !== false && child != null) } });
 const react = {
-    createElement: element,
+    createElement: (type, props, ...children) => element(type, props, ...children, ...(type === "ScreenHeader" ? [props.actions] : [])),
+    Fragment: "Fragment",
     useMemo: fn => fn(),
     useRef(value) { const i = current.index++; return current.slots[i] ||= { current: value }; },
     useState(value) { const owner = current, i = owner.index++; if (!(i in owner.slots)) owner.slots[i] = typeof value === "function" ? value() : value; return [owner.slots[i], next => { owner.slots[i] = typeof next === "function" ? next(owner.slots[i]) : next; }]; },
@@ -22,7 +23,7 @@ function mount(component, props) {
     owner.unmount = () => owner.slots.forEach(slot => slot?.cleanup?.());
     owner.render(); return owner;
 }
-const native = { View: "View", Text: "Text", ScrollView: "ScrollView", Image: "Image", TextInput: "TextInput", TouchableOpacity: "TouchableOpacity",
+const native = { View: "View", Text: "Text", Animated: { ScrollView: "ScrollView" }, Image: "Image", TextInput: "TextInput", TouchableOpacity: "TouchableOpacity",
     StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width, fontScale }) };
 const toast = Object.fromEntries(["error", "success", "info"].map(key => [key, value => messages.push([key, value])]));
 async function write(...args) { calls.push(args); if (deferred) await deferred; if (failure) throw failure; raw = { ...raw, ...args[3] }; return raw; }
@@ -41,6 +42,11 @@ const overrides = {
     "utils/api.js": { api }, "utils/recordStore.cjs": { getEpoch: () => epoch }, "utils/imagePicker.js": { pickerAvailable: () => true, pickImage: async()=>"fixture:photo" },
     "utils/memoryPhoto.js": { exportMemoryPhoto: async (...args) => { calls.push(args); return "cancelled"; } },
     "components/ui/OptionSheet.js": { __esModule: true, default: "OptionSheet" },
+    "components/ui/SelectTrigger.js": { __esModule: true, default: "SelectTrigger" },
+    "components/ui/InfoCallout.js": { __esModule: true, default: "InfoCallout" },
+    "components/ui/ScreenHeader.js": { __esModule: true, default: "ScreenHeader", useDetailHeader: () => ({}) },
+    "components/ui/NeumorphicCard.js": { __esModule: true, default: "NeumorphicCard" },
+    "components/ui/GrowthVisuals.js": { GrowthMetricIcon: "GrowthMetricIcon" },
     "components/ui/AppModal.js": { __esModule: true, default: "Modal" }, "components/ui/Gradient.js": { __esModule: true, default: "Gradient" },
     "components/ui/RecordIcon.js": { __esModule: true, default: "RecordIcon" }, "components/ui/ImageViewer.js": { __esModule: true, default: "ImageViewer" },
     "components/ui/AnchoredMenu.js": { __esModule: true, default: "Menu", AnchoredMenuItem: "MenuItem" },
@@ -70,22 +76,51 @@ function open(kind = "memory") {
     const wrapper = mount(Detail, { visible: true, memory: { id: raw.id, childId: "1" }, profile, recordKind: kind, onClose: () => closed++ });
     return mount(wrapper.tree.type, wrapper.tree.props);
 }
+function openMenu(owner) {
+    const trigger = find(owner, "More record actions");
+    assert.equal(trigger.props.appearance, "text");
+    trigger.props.onPress();
+    const menu = nodes(owner.render()).find(node => node.type === "Menu");
+    assert(menu.props.visible);
+    return menu;
+}
+const actionIcon = row => row.props.leading.props.children[0].props;
+const menuItem = (menu, label) => menu.props.children.find(node => node.props.label === label);
 async function main() {
     assert.equal(mount(Detail, { visible: true, memory: { id: 7, childId: "2" }, profile }).tree, null);
     for (const palette of [...Object.values(theme.PALETTES), ...Object.values(theme.DARK_PALETTES)]) {
         colors = palette;
-        for (const size of [320, 390]) {
-            width = size; raw = { ...sample }; const owner = open();
+        for (const size of [320, 390]) for (const kind of ["memory", "milestone"]) {
+            width = size; raw = { ...sample, title: sample.caption, description: sample.notes }; const owner = open(kind);
             const tree = nodes(owner.tree);
             assert(tree.some(node => node.props.testID === "memory-photo-frame"));
             assert(!tree.some(node => node.props.accessibilityLabel === "Edit record"));
             assert(!tree.some(node => node.props.name === "search"));
             const sections = tree.find(node => node.type === "ScrollView").props.children;
-            assert.deepEqual(sections.slice(0, 4).map(node => node.props.testID), ["memory-photo-frame", "memory-details-panel", "memory-metadata-row", "memory-action-tray"]);
+            assert.deepEqual(sections.map(node => node.props.testID), ["memory-photo-frame", "memory-details-panel", "memory-metadata-row"]);
+            assert(nodes(sections[1]).every(node => node.type === "NeumorphicCard" || node.type === "View" || node.type === "Text"));
+            assert.deepEqual(nodes(sections[1]).filter(node => node.type === "Text").flatMap(node => node.props.children),
+                [sample.caption, sample.notes]);
             const metadata = sections[2]; assert.equal(metadata.props.style.flexDirection, "row"); assert.equal(metadata.props.children.length, 3);
             const metrics = tree.filter(node => typeof node.type === "function" && node.props.label && node.props.palette);
             assert.deepEqual(metrics.map(node => node.props.value), ["28 Feb 2029", "3 yr 3 mo", "Not categorized"]);
-            assert.equal(tree.find(node => node.props.testID === "memory-action-tray").props.children.length, 4);
+            assert.equal(metrics[1].props.icon.type, "GrowthMetricIcon");
+            assert.equal(metrics[1].props.icon.props.metric, "head");
+            const menu = openMenu(owner);
+            const edit = menuItem(menu, "Edit");
+            assert.equal(edit.props.variant, "action");
+            assert(!edit.props.iconOnly);
+            const icons = menu.props.children.map(actionIcon);
+            assert.deepEqual(icons.map(icon => icon.name),
+                ["pencil-outline", "share-social-outline", "download-outline", "heart-outline", "trash-outline"]);
+            const { blue, mint, pink } = palette.profileSurface.glyph;
+            assert.deepEqual(icons.map(icon => icon.color), [blue, blue, mint, pink, palette.danger]);
+            assert(icons.every(icon => icon.size === 24 && icon.accessible === false));
+            edit.props.onPress();
+            const editForm = nodes(owner.render()).find(node => node.type === Form);
+            assert.equal(editForm.props.recordKind, kind);
+            assert.equal(editForm.props.editMemory.title, sample.caption);
+            editForm.props.onClose();
             find(owner, "View complete photo").props.onPress();
             assert(nodes(owner.render()).find(node => node.type === "ImageViewer").props.visible);
             assert.equal(nodes(owner.tree).find(node => node.type === "ImageViewer").props.uri, sample.photo_url);
@@ -102,45 +137,58 @@ async function main() {
         assert.equal(nodes(owner.tree).find(node=>node.props.label==="Type").props.value,expected);owner.unmount();
     }
     raw = { ...sample }; let owner = open(); calls = [];
-    find(owner, "Delete").props.onPress(); assert.equal(calls.length, 0);
+    menuItem(openMenu(owner), "Delete").props.onPressWithAnchor({x:20,y:500,width:80,height:70}); assert.equal(calls.length, 0);
     let confirmation = nodes(owner.render()).find(node => node.type === "DeleteConfirmation");
     assert(confirmation.props.visible); assert.deepEqual(confirmation.props.anchor,{x:20,y:500,width:80,height:70}); confirmation.props.onCancel(); assert(!nodes(owner.render()).find(node => node.type === "DeleteConfirmation").props.visible);
-    failure = new Error("Offline"); await find(owner, "Add to Favorites").props.onPress(); assert.equal(raw.is_favorite, false);
+    failure = new Error("Offline"); await menuItem(openMenu(owner), "Add to Favorites").props.onPress(); assert.equal(raw.is_favorite, false);
     assert(messages.some(([kind, text]) => kind === "error" && text === "Offline")); failure = null;
     let release; deferred = new Promise(resolve => release = resolve);
-    const first = find(owner, "Add to Favorites").props.onPress();
-    await find(owner, "Add to Favorites").props.onPress(); assert.equal(calls.length, 2, "Only the failed request and one pending request execute");
+    const favorite = menuItem(openMenu(owner), "Add to Favorites").props.onPress;
+    const first = favorite();
+    await favorite(); assert.equal(calls.length, 2, "Only the failed request and one pending request execute");
     assert.equal(raw.is_favorite, false); release(); await first; deferred = null;
-    assert.equal(raw.is_favorite, true); assert(find(owner, "Favorited").props.accessibilityState.selected);
+    assert.equal(raw.is_favorite, true);
     assert.deepEqual(calls.at(-1).slice(0, 4), ["1", "memories", 7, { is_favorite: true }]);
-    const more = find(owner, "More record actions"); more.props.ref.current = { measureInWindow: callback => callback(330, 12, 44, 44) };
-    more.props.onPress();
-    const menu = nodes(owner.render()).find(node => node.type === "Menu"); assert(menu.props.visible); assert.equal(menu.props.appearance, "actions");
+    const menu = openMenu(owner); assert.equal(menu.props.appearance, "actions");
     assert(menu.props.blurTarget.current === null);
     assert.deepEqual(menu.props.children.map(node => node.props.label), ["Edit", "Share", "Download", "Remove from Favorites", "Delete"]);
     assert.deepEqual(menu.props.children.map(node => node.props.divider), [true, true, true, true, false]);
     assert(menu.props.children.every(node => node.props.variant === "action" && node.props.leading));
+    assert.equal(actionIcon(menuItem(menu, "Remove from Favorites")).name, "heart");
     menu.props.children[0].props.onPress(); assert(nodes(owner.render()).some(node => node.type === Form && node.props.editMemory.id === "7"));
-    find(owner, "Delete").props.onPress(); failure = new Error("Delete failed");
+    menuItem(openMenu(owner), "Delete").props.onPressWithAnchor({x:20,y:500,width:80,height:70}); failure = new Error("Delete failed");
     await nodes(owner.render()).find(node => node.type === "DeleteConfirmation").props.onConfirm(); assert(raw); assert.equal(closed, 0);
     assert.equal(nodes(owner.render()).find(node => node.type === "DeleteConfirmation").props.error, "Delete failed");
     failure = null; await nodes(owner.render()).find(node => node.type === "DeleteConfirmation").props.onConfirm(); assert.equal(raw, null); assert(closed > 0); owner.unmount();
-    raw = { ...sample, photo_url: "" }; owner = open(); assert(find(owner, "Share").props.disabled); assert(find(owner, "Download").props.disabled);
+    raw = { ...sample, photo_url: "" }; owner = open();
+    assert.deepEqual(openMenu(owner).props.children.map(node => node.props.label), ["Edit", "Add to Favorites", "Delete"]);
     assert(!nodes(owner.tree).some(node => node.props.accessibilityLabel === "View complete photo")); owner.unmount();
-    for (const kind of ["memory", "milestone"]) {
+    for (const kind of ["memory", "milestone"]) for (const marked of [false, true]) {
         raw = kind === "memory" ? { ...sample } : { id: 8, title: "Sits without support", description: "Original notes", date_recorded: "2026-06-16", age_achieved: "7 months", is_completed: true, photo_url: "original:milestone" };
+        const noteField = kind === "memory" ? "notes" : "description";
+        const note = raw[noteField];
+        const marker = marked ? `[gallery-category-demo:v1:${kind}:motor] ` : "";
+        if (marked) raw[noteField] = marker + note;
         const memory = (kind === "memory" ? adapters.memoryToApp : adapters.milestoneToApp)(raw);
+        const detail = open(kind);
+        const displayed = nodes(detail.tree).flatMap(node => node.props.children);
+        assert(displayed.includes(note));
+        assert(!marked || !displayed.includes(marker + note));
+        detail.unmount();
         let formClosed = 0; const form = mount(Form, { visible: true, profile, editMemory: memory, recordKind: kind, onClose: () => formClosed++ }); form.render();
         assert.equal(form.tree.props.title, kind === "memory" ? "Edit Memory" : "Edit Milestone");
         assert(!nodes(form.tree).some(node => node.props.accessibilityLabel?.startsWith("Add a ")));
         const dateField = nodes(form.tree).find(node => node.type === "DateField");
         if (kind === "memory") assert.equal(dateField.props.maximumDate, "2029-02-28");
-        const fields = nodes(form.tree).filter(node => node.type === "TextInput"); fields.at(-1).props.onChangeText("New notes");
+        const fields = nodes(form.tree).filter(node => node.type === "TextInput");
+        assert.equal(fields.at(-1).props.value, note);
+        fields.at(-1).props.onChangeText("New notes");
         calls = []; failure = new Error("Try again"); await form.render().props.onSubmit(); assert.equal(formClosed, 0);
         assert.equal(nodes(form.render()).filter(node => node.type === "TextInput").at(-1).props.value, "New notes");
         failure = null; await form.render().props.onSubmit(); assert.equal(formClosed, 1);
         const [child, resource, id, body] = calls.at(-1);
         assert.equal(child, "1"); assert.equal(resource, kind === "memory" ? "memories" : "milestones"); assert.equal(String(id), memory.id);
+        assert.equal(body[noteField], marker + "New notes");
         assert.equal(body.date_recorded, memory.date); assert(!Object.hasOwn(body, "photo_url")); assert(!Object.hasOwn(body, "is_completed")); assert(!Object.hasOwn(body, "age_achieved"));
         assert.equal(body.development_category,kind==="milestone"?"motor":null);
         form.unmount();
@@ -157,7 +205,7 @@ async function main() {
     const saving = form.render().props.onSubmit(); await form.render().props.onSubmit(); assert.equal(calls.length, 1);
     form.unmount(); release(); await saving; deferred = null; assert.equal(editClosed, 0); assert.equal(messages.length, 0);
     raw = { ...sample }; owner = open(); calls = []; epoch++;
-    await find(owner, "Add to Favorites").props.onPress(); assert.equal(calls.length, 0); owner.unmount();
+    await menuItem(openMenu(owner), "Add to Favorites").props.onPress(); assert.equal(calls.length, 0); owner.unmount();
     uploadsAllowed=true;
     for(const kind of ["memory","milestone"])for(const photo of [false,true]){
         let saved=0;

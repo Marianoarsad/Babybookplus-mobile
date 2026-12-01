@@ -6,4 +6,6 @@ config.resolver.blockList = [
   ...(Array.isArray(existing) ? existing : [existing].filter(Boolean)),
   /[/\\]\.cache[/\\]|[/\\]\.cxx[/\\]|[/\\]\.gradle[/\\]|[/\\]android[/\\](?:app[/\\])?build[/\\]/,
 ];
-module.exports = config;
+module.exports = process.env.BABYBOOK_PERFORMANCE === '1'
+  ? require('./scripts/performance/config.cjs')(config, __dirname)
+  : config;

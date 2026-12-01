@@ -86,11 +86,29 @@ async function request(method, path, body, opts = {}) {
     }
     if (opts.sessionEpoch !== undefined && opts.sessionEpoch !== recordStore.getEpoch()) throw new ApiError(401, "Session changed");
 
-    let res;
+    let res, text, timer;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (opts.signal?.aborted) cancel();
+    else opts.signal?.addEventListener("abort", cancel);
     try {
-        res = await fetch(`${API_BASE_URL}${path}`, { method, headers, body: payload,
-            ...(opts.signal ? { signal: opts.signal } : {}),
-            ...(opts.noStore ? { cache: "no-store" } : {}) });
+        // Bound both headers and body, even if native fetch does not settle on abort.
+        [res, text] = await Promise.race([
+            (async () => {
+                const response = await fetch(`${API_BASE_URL}${path}`, { method, headers, body: payload,
+                    signal: controller.signal, ...(opts.noStore ? { cache: "no-store" } : {}) });
+                try { return [response, await response.text()]; }
+                catch (e) { throw new ApiError(0, "Response was interrupted. Check whether the change was saved."); }
+            })(),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    reject(new ApiError(0, method === "GET" || (path === "/api/auth/login" || path === "/api/auth/social")
+                        ? "The server took too long to respond. Check your connection and try again."
+                        : "The server took too long to respond. Check whether the change was saved before retrying."));
+                    controller.abort();
+                }, 60000);
+            }),
+        ]);
     } catch (e) {
         if (e instanceof ApiError) throw e;
         const error = new ApiError(0, isForm && /FormData|multipart/i.test(e.message || "")
@@ -98,11 +116,10 @@ async function request(method, path, body, opts = {}) {
             : "Could not connect to the server. Check your connection and retry.");
         error.cause = e;
         throw error;
+    } finally {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener("abort", cancel);
     }
-
-    let text;
-    try { text = await res.text(); }
-    catch (e) { throw new ApiError(0, "Response was interrupted. Check whether the change was saved."); }
     if (opts.sessionEpoch !== undefined && opts.sessionEpoch !== recordStore.getEpoch()) throw new ApiError(401, "Session changed");
     let data = null;
     try {
@@ -247,6 +264,27 @@ async function appendPhoto(form, field, photoUri, fallbackName) {
     }
 }
 
+async function submitPhoto(child, resource, form, attempt, sessionEpoch) {
+    const operationKey = recordStore.operationKey();
+    const path = resourcePath(child, resource);
+    const post = () => request("POST", path, form, { isForm: true, operationKey, sessionEpoch });
+    if (attempt) {
+        attempt.current = async () => {
+            try {
+                return await request("GET", path + "/operations/" + operationKey, undefined, { sessionEpoch });
+            } catch (error) {
+                if (error.status !== 404 || error.message !== "Operation not found") throw error;
+                return post();
+            }
+        };
+    }
+    try { return await post(); }
+    catch (error) {
+        if (attempt && !uncertain(error)) attempt.current = null;
+        throw error;
+    }
+}
+
 export const api = {
     // --- auth ---
     register: (b) => request("POST", "/api/auth/register", b, { auth: false }),
@@ -387,7 +425,8 @@ export const api = {
     },
 
     // --- memories with a device photo (multipart upload) ---
-    uploadMemory: (childId, { photoUri, caption, notes, date_recorded, development_category }) => trackApiActivity(async () => {
+    uploadMemory: (childId, { photoUri, caption, notes, date_recorded, development_category }, attempt) => trackApiActivity(async () => {
+        const sessionEpoch = recordStore.getEpoch();
         const form = new FormData();
         if (photoUri) {
             await appendPhoto(form, "photo", photoUri, "photo.jpg");
@@ -396,7 +435,7 @@ export const api = {
         if (notes) form.append("notes", notes);
         if (date_recorded) form.append("date_recorded", date_recorded);
         if (development_category) form.append("development_category", development_category);
-        return request("POST", `/api/children/${childId}/memories`, form, { isForm: true });
+        return submitPhoto(childId, "memories", form, attempt, sessionEpoch);
     }),
 
     // --- a milestone with a device photo (multipart upload) ---
@@ -409,13 +448,14 @@ export const api = {
     // Blank fields are omitted rather than sent empty: over multipart every
     // value is a string, and an empty `date_recorded` would reach Postgres as
     // "" and fail to parse as a date.
-    createMilestoneWithPhoto: (childId, fields, photoUri) => trackApiActivity(async () => {
+    createMilestoneWithPhoto: (childId, fields, photoUri, attempt) => trackApiActivity(async () => {
+        const sessionEpoch = recordStore.getEpoch();
         const form = new FormData();
         if (photoUri) await appendPhoto(form, "photo", photoUri, "milestone.jpg");
         for (const [k, v] of Object.entries(fields)) {
             if (v !== undefined && v !== null && v !== "") form.append(k, String(v));
         }
-        return request("POST", `/api/children/${childId}/milestones`, form, { isForm: true });
+        return submitPhoto(childId, "milestones", form, attempt, sessionEpoch);
     }),
 
     // --- QR consultation shares (parent) ---

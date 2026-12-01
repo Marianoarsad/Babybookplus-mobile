@@ -4,14 +4,45 @@ BabyBook+ React Native application.
 
 ## BabyBook+ native migration
 
-The application lives independently in this project. React Native 0.88.1 / React 19.3.0 and the original native app identifier are retained. Expo SDK 58 supplies native modules and Metro bundling; Expo Go is not used. `src` contains the original UI, custom navigation, assets, business logic and focused checks. Do not edit the reference `../front-end` as part of this migration.
+The application lives independently in this project. React Native 0.88.1 / React 19.3.0 and the original native app identifier are retained. Expo SDK 58 supplies native modules and Metro bundling; Expo Go is not used. `src` contains the original UI, custom navigation, assets, business logic and focused checks. Do not edit the reference `../BabyBook-Web/front-end` as part of this migration.
+
+## Live web demo
+
+This mobile repository is now the source for https://babybook-plus.expo.app/.
+Build its current working files rather than copying changes into the separate
+`BabyBook-Web/front-end` reference project. The hosted backend remains shared.
+
+Using the existing Expo/EAS installations, from this directory in PowerShell:
+
+```powershell
+$env:EXPO_PUBLIC_API_BASE_URL = 'https://babybook-xi2w.onrender.com'
+$env:BABYBOOK_PERFORMANCE = '0'
+node node_modules/expo/bin/cli export --platform web --output-dir dist --clear
+eas.cmd deploy --export-dir dist --environment production --no-source-maps --json --non-interactive
+# After checking the returned immutable deployment, promote that exact ID:
+eas.cmd deploy:alias --id DEPLOYMENT_ID --prod --json --non-interactive
+```
+
+Record and verify the previous production deployment before promotion; the same
+alias command with its ID restores it. Verify the hosted API, Google configuration,
+HTML/bundles/assets, and absence of private configuration or QA fixtures before
+publishing. APK build profiles in eas.json do not configure a web export. Use
+existing public environment configuration; never place server secrets in the bundle.
+
+The existing project ID/subdomain are retained. Publishing web does not update an
+installed APK. Browser users may need to sign in once because hosted sessions use
+`bb_token_hosted`; this does not move or delete backend accounts/records. Keep the
+old browser storage intact. Preview origins do not currently have API CORS access;
+the production origin and localhost:8083 do. Do not change backend CORS just to
+verify a preview. Current release evidence and the user's review checklist are in
+[WEB_DEMO_RELEASE.md](WEB_DEMO_RELEASE.md).
 
 ## Build a standalone APK with Expo EAS (Git Bash)
 
 Run from the migrated app directory, using the existing EAS CLI/account:
 
 ```bash
-cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBookPlus'
+cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBook-Mobile'
 npm ci --ignore-scripts
 EAS_NO_VCS=1 EAS_PROJECT_ROOT="$PWD" eas build --platform android --profile preview
 ```
@@ -51,7 +82,7 @@ On Windows, newly started emulators receive the host's existing IPv4 DNS resolve
 ```powershell
 # Use an unused drive letter for Windows C++ path lengths. Verify existing mappings with subst first.
 subst B: 'C:\Users\Arzad\Desktop\Capstone\BabyBook+'
-Set-Location B:\BabyBookPlus
+Set-Location B:\BabyBook-Mobile
 npm.cmd start
 ```
 
@@ -61,7 +92,7 @@ In a second terminal in the same folder, after the development APK is installed,
 npm.cmd run android:open
 ```
 
-For the initial build, in `B:\BabyBookPlus`:
+For the initial build, in `B:\BabyBook-Mobile`:
 
 ```powershell
 npm.cmd run android
@@ -70,22 +101,24 @@ npm.cmd run android
 Native Gradle commands:
 
 ```powershell
-Set-Location B:\BabyBookPlus\android
+Set-Location B:\BabyBook-Mobile\android
 .\gradlew.bat :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2
 .\gradlew.bat :app:assembleRelease --max-workers=2
 ```
 
-Use a free drive letter; never remove an existing unrelated mapping. The temporary B: mapping created during migration points to the parent BabyBook+ folder. A short checkout path is another option. Long native build paths can fail in Ninja even when CMake object hashing is enabled. After changing a build root, regenerate only destination-generated CMake caches if Gradle reports stale paths. Never delete the source project or clear the migrated app storage.
+Use a free drive letter; never remove an existing unrelated mapping. The example B: mapping above points to the BabyBook+ workspace container; verify existing mappings before reuse. A short checkout path is another option. Long native build paths can fail in Ninja even when CMake object hashing is enabled. After changing a build root, regenerate only destination-generated CMake caches if Gradle reports stale paths. Never delete the source project or clear the migrated app storage.
 
 Edit `src` and save to use Fast Refresh. Rebuild after native dependency/configuration changes. This project maintains native directories directly: do not use `expo prebuild --clean` to replace them. `app.json` config plugins alone do not update maintained native projects.
 
 If both APKs remain on launch screens even though React has mounted, reboot the emulator without wiping its data (`adb -s emulator-5554 reboot`). This cleared a retained Android launch-window transition during verification. Wait for boot completion, then repeat the port forwarding commands above before launching the development client. Reinstalling or clearing app storage is unnecessary for that condition.
 
+Login and other API requests stop waiting after 60 seconds, including stalled response bodies. A timeout releases the loading overlay and allows a manual retry. Login opens the dashboard only after token storage and profile loading succeed; failed profile loading does not mean the account has no children. For timed-out record changes, check whether the change was saved before retrying.
+
 ## Configuration
 
 The default API URL is `https://babybook-xi2w.onrender.com`, shared with the public viewer at `https://babybook-plus.expo.app`. `.env.example` documents the public variable. Hosted authentication uses a separate token key, so the old local session is retained without being sent to the hosted API. No account or database transfer occurs.
 
-For deliberate local-backend development only, set `EXPO_PUBLIC_API_BASE_URL=http://localhost:4000` in this project's `.env.local`, start `npm run dev` in `../back-end`, restart Metro and run `npm run android:open` again. The launcher forwards the configured loopback API port. Local-only consultation codes cannot open public records on an iPhone. Remove the override and restart Metro to return to hosted sharing.
+For deliberate local-backend development only, set `EXPO_PUBLIC_API_BASE_URL=http://localhost:4000` in this project's `.env.local`, start `npm run dev` in `../BabyBook-Web/back-end`, restart Metro and run `npm run android:open` again. The launcher forwards the configured loopback API port. Local-only consultation codes cannot open public records on an iPhone. Remove the override and restart Metro to return to hosted sharing.
 
 Do not copy backend secrets or the reference .env. The migrated login and registration offer Google only. Google is configured for the migrated Android package and localhost:8083 browser preview. Existing standalone APKs need a new build to embed the public configuration. See [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) for setup, account behavior and verification limits. The public OAuth client IDs are documented; no client secret is stored in the app. See [QR_SHARING.md](QR_SHARING.md) for iPhone sharing and verification status.
 
@@ -105,7 +138,7 @@ npm.cmd run check:parity
 npm.cmd run lint
 ```
 
-The focused checks use fictional data and mocks. Two existing cross-project contract checks read backend source files without accessing its database. Production bundles do not import backend or reference frontend code.
+The focused checks use fictional data and mocks. Three existing cross-project contract checks read backend source files without accessing its database. Production bundles do not import backend or reference frontend code.
 
 See MIGRATION.md for the live checklist, dependency changes, evidence and limits. Passing JavaScript export is not proof of native runtime or visual parity.
 
@@ -116,7 +149,7 @@ The debug client defaults to localhost:8083. `npm run android` starts or reuses 
 From Git Bash in VS Code:
 
 ```bash
-cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBookPlus'
+cd '/c/Users/Arzad/Desktop/Capstone/BabyBook+/BabyBook-Mobile'
 npm run android
 ```
 

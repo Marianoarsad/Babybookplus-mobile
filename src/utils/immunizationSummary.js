@@ -1,4 +1,5 @@
 import { shortDate, todayLocal, toLocalISO } from "./dates";
+import { compareRecordDates } from "./compareRecordDates.cjs";
 
 export const DUE_SOON_DAYS = 30;
 export const IMMUNIZATION_BATCH_SIZE = 10;
@@ -17,27 +18,28 @@ function dayNumber(value) {
 
 export const isVaccinationDate = value => dayNumber(value) != null;
 
-export function vaccinationInfo(vaccine, today = todayLocal()) {
+export function vaccinationInfo(vaccine, today = todayLocal(), formatMonth) {
     const due = dayNumber(vaccine.dueDate), now = dayNumber(today);
     // isCompleted comes only from the saved clinical status, never a Calendar checkbox.
     const status = vaccine.isCompleted === true ? "completed" : due == null || now == null ? "scheduled"
         : due < now ? "overdue" : due <= now + DUE_SOON_DAYS ? "dueSoon" : "scheduled";
     const statusLabel = { completed: "Completed", overdue: "Overdue", dueSoon: "Due soon", scheduled: "Scheduled" }[status];
     const dateLabel = status === "completed"
-        ? dayNumber(vaccine.completedDate) == null ? "Administration date not recorded" : `Given ${shortDate(vaccine.completedDate)}`
-        : due == null ? "Due date not recorded" : `Due ${shortDate(vaccine.dueDate)}`;
+        ? dayNumber(vaccine.completedDate) == null ? "Administration date not recorded" : `Given ${shortDate(vaccine.completedDate, formatMonth)}`
+        : due == null ? "Due date not recorded" : `Due ${shortDate(vaccine.dueDate, formatMonth)}`;
     return { status, statusLabel, dateLabel };
 }
 
 export function immunizationSummary(vaccines, today = todayLocal()) {
+    const formatMonth = vaccines.length ? new Intl.DateTimeFormat("en-US", { month: "short" }).format : undefined;
     const counts = { all: 0, completed: 0, dueSoon: 0, overdue: 0 };
     const seen = new Set();
     const records = vaccines.filter(record => {
         const id = String(record.id);
         if (seen.has(id)) return false;
         seen.add(id); return true;
-    }).sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"))
-        .map(record => ({ ...record, ...vaccinationInfo(record, today) }));
+    }).sort((a, b) => compareRecordDates(a.dueDate || "9999", b.dueDate || "9999"))
+        .map(record => ({ ...record, ...vaccinationInfo(record, today, formatMonth) }));
     counts.all = records.length;
     for (const record of records) if (record.status in counts) counts[record.status]++;
     return { counts, records };

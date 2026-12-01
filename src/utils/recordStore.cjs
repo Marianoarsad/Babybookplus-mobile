@@ -1,4 +1,5 @@
 // Session-only confirmed records and optimistic overlays. No offline write queue.
+const { compareRecordDates } = require('./compareRecordDates.cjs');
 const EMPTY = Object.freeze([]);
 const buckets = new Map();
 const retiredChildren = new Set();
@@ -24,12 +25,12 @@ function publish(target) {
         }
         const dateField = { growth: "date_recorded", nutrition: "entry_date", "milk-type-periods": "start_date", milestones: "date_recorded",
             memories: "date_recorded", "medication-doses": "given_date", shares: "generate_date", "access-log": "access_date" }[target.resource];
-        target.rows = dateField ? [...rows].sort((a, b) => String(b[dateField] || "").localeCompare(String(a[dateField] || ""))
-            || String(b.entry_time || b.given_time || "").localeCompare(String(a.entry_time || a.given_time || ""))
+        target.rows = dateField ? [...rows].sort((a, b) => compareRecordDates(String(b[dateField] || ""), String(a[dateField] || ""))
+            || compareRecordDates(String(b.entry_time || b.given_time || ""), String(a.entry_time || a.given_time || ""))
             || (Number(b.id) - Number(a.id) || 0)) : rows;
         target.snapshot = { rows: target.rows, hasFetched: target.hasFetched, fetchedAt: target.fetchedAt };
     }
-    operationSnapshot = [...operations.values()];
+    operationSnapshot = operations.size ? [...operations.values()] : EMPTY;
     listeners.forEach((listener) => listener());
 }
 function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }

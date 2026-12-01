@@ -738,6 +738,7 @@ function MainAppShell({
             mapped.forEach((p) => scheduleUpcomingVaccineReminders(p.id));
         } catch (e) {
             console.log("loadChildren:", e.message);
+            throw e;
         }
     };
 
@@ -760,10 +761,11 @@ function MainAppShell({
                     const { user } = await api.me({ signal: controller.signal });
                     if (!active) return;
                     stage("account-ready");
-                    setIsAuthenticated(true);
                     applyUser(user);
                     stage("children");
                     await loadChildren({ signal: controller.signal });
+                    if (!active) return;
+                    setIsAuthenticated(true);
                     stage("children-ready");
                 }
             } catch (e) {
@@ -825,11 +827,7 @@ function MainAppShell({
     // because it holds `bootstrapping` true until after loadChildren, and the
     // splash gate covers that window. This path had no such guard.
     const handleLoginSuccess = async (user, token) => {
-        try {
-            await setToken(token);
-        } catch (e) {
-            console.log(e);
-        }
+        await setToken(token);
         applyUser(user);
         await loadChildren();
         setIsAuthenticated(true);

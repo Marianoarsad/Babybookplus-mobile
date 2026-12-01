@@ -6,11 +6,28 @@ const source = fs.readFileSync(path.join(__dirname, "adapters.js"), "utf8")
     .replace(/import numericInput from "\.\/numericInput\.cjs";\s*/, "")
     .replace(/import conditionRecords from "\.\/conditions\.cjs";\s*/, "")
     .replace(/export function/g, "function");
-const { childToProfile, profileFormToChild, medHistoryToIllness, nutritionToApp } = new Function(
+const { childToProfile, profileFormToChild, medHistoryToIllness, nutritionToApp, memoryToApp, milestoneToApp } = new Function(
     "numericInput",
     "conditionRecords",
-    source + "\nreturn { childToProfile, profileFormToChild, medHistoryToIllness, nutritionToApp };",
+    source + "\nreturn { childToProfile, profileFormToChild, medHistoryToIllness, nutritionToApp, memoryToApp, milestoneToApp };",
 )(require("./numericInput.cjs"), require("./conditions.cjs"));
+
+for (const [kind, adapt, field] of [
+    ["memory", memoryToApp, "notes"],
+    ["milestone", milestoneToApp, "description"],
+]) {
+    const marker = `[gallery-category-demo:v1:${kind}:motor] `;
+    const note = "Fictional Gallery preview, not a recorded developmental observation.";
+    const record = Object.freeze({ id: 1, [field]: marker + note, development_category: "motor" });
+    const adapted = adapt(record);
+    assert.equal(adapted.description, note);
+    assert.equal(adapted.demoNotePrefix, marker);
+    assert.equal(adapted.developmentCategory, "motor");
+    assert.equal(record[field], marker + note);
+    assert.equal(adapt({ id: 2, [field]: "Typed note: " + marker + note }).description, "Typed note: " + marker + note);
+    assert.equal(adapt({ id: 3, [field]: "[gallery-category-demo:v2:memory:motor] " + note }).description, "[gallery-category-demo:v2:memory:motor] " + note);
+    assert.equal(adapt({ id: 4, [field]: marker }).description, "");
+}
 assert.equal(nutritionToApp({ quantity: "bad" }).feedMethod, "", "Invalid legacy quantities cannot establish a bottle method");
 assert.equal(nutritionToApp({ quantity: "80" }).feedMethod, "bottle");
 assert.equal(nutritionToApp({ quantity: null }).feedMethod, "");

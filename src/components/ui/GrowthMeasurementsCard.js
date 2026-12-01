@@ -139,7 +139,7 @@ export default function GrowthMeasurementsCard({ rows, dateOfBirth, dateView, me
                             ) : null}
                         </View>
                         <PercentileChart
-                            animateLine
+                            animateLine={false}
                             indicator={metric.key}
                             dateOfBirth={dateOfBirth}
                             rows={filteredGrowthRows}

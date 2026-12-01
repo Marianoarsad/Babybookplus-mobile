@@ -11,12 +11,13 @@
 // `durationMinutes` is null on plenty of real breastfeeds — it is optional.
 import { minutesBetween, todayLocal } from "./dates";
 import { feedVolumeMl } from "./adapters";
+import { compareRecordDates } from "./compareRecordDates.cjs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Chronological, oldest first. Entry dates and times are separate plain
 // columns, so anything comparing two feeds has to stitch them back together.
-export const byMoment = (a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""));
+export const byMoment = (a, b) => compareRecordDates(a.date + (a.time || ""), b.date + (b.time || ""));
 
 export const recordedFeedingTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value || "") ? value.slice(0, 5) : null;
 

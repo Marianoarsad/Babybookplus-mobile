@@ -6,7 +6,7 @@ The migrated app now defaults to `https://babybook-xi2w.onrender.com`, the same 
 
 ## Development startup
 
-1. Open a terminal in `C:\Users\Arzad\Desktop\Capstone\BabyBook+\BabyBookPlus` (or the existing short `B:\BabyBookPlus` mapping).
+1. Open a terminal in `C:\Users\Arzad\Desktop\Capstone\BabyBook+\BabyBook-Mobile` (or the existing short `B:\BabyBook-Mobile` mapping).
 2. Run `npm start` and leave that terminal running (Metro 8083).
 3. In another terminal in the same folder, run `npm run android:open` for the installed client. Use `npm run android` when a native build/install is necessary. The launcher starts/reuses Pixel_6_API_30 and verifies the public API; allow up to a minute for a sleeping hosted service.
 4. Sign in using your account for the hosted website. No local backend process is needed. If a local `.env.local` explicitly overrides `EXPO_PUBLIC_API_BASE_URL`, remove that override and restart Metro to use public sharing.

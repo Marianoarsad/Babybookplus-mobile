@@ -146,7 +146,6 @@ export function MemoryRecordRow({ record, onOpen, thumbnailWidth = 100, compact 
                     <Text style={[s.badgeText, milestone && { color: colors.milestoneIcon.badgeInk }]}>{milestone ? "Milestone" : "Memory"}</Text>
                 </View>
             </View>
-            {record.description ? <Text style={s.description}>{record.description}</Text> : null}
             <MemoryDateRow date={record.date} />
         </View>
         <View pointerEvents="none" accessible={false} style={[s.chevron, compact && { width: 28, height: 28 }]}>
@@ -193,11 +192,11 @@ export default function MemoriesMilestonesCollection({ result, view, loading, on
             {view.query ? <Pressable onPress={() => onChangeView({ query: "" })} style={s.clear}
                 accessibilityRole="button" accessibilityLabel="Clear memories search"><Ionicons name="close-circle" size={20} color={p.accent} /></Pressable> : null}
         </View>
-        <GalleryCategorySelect value={selectedCategory.key} onSelect={developmentCategory => onChangeView({ developmentCategory })} blurTarget={blurTarget} />
         <View style={s.toolbar}>
+            <GalleryCategorySelect value={selectedCategory.key} onSelect={developmentCategory => onChangeView({ developmentCategory })} blurTarget={blurTarget} />
             <SelectTrigger ref={sortTrigger} value={selectedSort.label} visible={sortOpen} onAnchorChange={setSortAnchor}
                 leading={<Ionicons accessible={false} name="swap-vertical" size={19} color={p.accent} />}
-                accessibilityLabel={`Filter and sort memories, ${selectedFilter.label}, ${selectedSort.label}`} containerStyle={{ marginLeft: "auto", minWidth: 180, maxWidth: "100%" }}
+                accessibilityLabel={`Filter and sort memories, ${selectedFilter.label}, ${selectedSort.label}`} style={s.sortTrigger} containerStyle={s.sortColumn}
                 onPress={() => sortTrigger.current?.measureInWindow((x,y,width,height) => {
                     setSortAnchor({x,y,width,height}); setSortOpen(true);
                 })} />
@@ -248,8 +247,8 @@ export default function MemoriesMilestonesCollection({ result, view, loading, on
 }
 
 const makeCategoryStyles = glass => StyleSheet.create({
-    container: { marginBottom: 12 },
-    control: { minHeight: MIN_TOUCH, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+    container: { flex: 1, minWidth: 0 },
+    control: { flexGrow: 1, minHeight: MIN_TOUCH, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
         paddingHorizontal: 12, paddingVertical: 8, borderRadius: 22, borderCurve: "continuous",
         backgroundColor: "transparent", boxShadow: glass.panelShadow },
     header: { flex: 1, minWidth: 0, borderRadius: 0, boxShadow: "none", borderBottomWidth: StyleSheet.hairlineWidth,
@@ -270,7 +269,9 @@ const makeStyles = p => StyleSheet.create({
         ...(Platform.OS === "web" ? { outlineStyle: "none" } : {}) },
     clear: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
     filterHeading: { ...type.caption, color: p.secondary, fontWeight: "600", paddingHorizontal: 10, paddingVertical: 6 },
-    toolbar: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 22 },
+    toolbar: { flexDirection: "row", gap: 10, marginBottom: 22 },
+    sortColumn: { flex: 1.15, minWidth: 0 },
+    sortTrigger: { flexGrow: 1, paddingHorizontal: 10, gap: 6 },
     groups: { gap: 18 }, group: { gap: 12 },
     month: { ...type.label, color: p.secondary, textTransform: "uppercase", marginTop: 2 },
     record: { flexDirection: "row", alignItems: "center", padding: 10, gap: 10, width: "100%" },
@@ -278,7 +279,6 @@ const makeStyles = p => StyleSheet.create({
     flag: { position: "absolute", top: 6, left: 6 },
     details: { flex: 1, minWidth: 0 },
     recordTitle: { ...type.bodyStrong, fontSize: 15, lineHeight: 20, color: p.text },
-    description: { ...type.caption, color: p.secondary, marginTop: 5 },
     badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
     badge: { alignSelf: "flex-start", maxWidth: "100%", paddingHorizontal: 8, paddingVertical: 3,
         borderRadius: 999, boxShadow: p.controlShadow },

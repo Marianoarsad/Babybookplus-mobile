@@ -26,7 +26,7 @@ for (const count of [1000,15000,50000]) {
   const rows = Array.from({length:count},(_,i)=>({id:i,kind:'memory',title:'Synthetic record',
     date:new Date(Date.UTC(2020,0,1)+Math.floor(i/8)*86400000).toISOString().slice(0,10)}));
   if (baseline) assert.deepEqual(current(rows),baseline(rows));
-  for (const [label,fn] of [['before',baseline],['after',current]]) {
+  for (const [label,fn] of [['before',baseline],[baseline ? 'after' : 'current',current]]) {
     if (!fn) continue;
     fn(rows);
     const samples = Array.from({length:5},()=>{const start=performance.now();fn(rows);return performance.now()-start;}).sort((a,b)=>a-b);

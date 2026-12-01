@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, "..");
 function load(file, imports = {}) {
     const module = { exports: {} };
     new Function("require", "module", "exports", compile(fs.readFileSync(path.join(root, file), "utf8")))(name => {
+        if (name.endsWith('compareRecordDates.cjs')) return require('../utils/compareRecordDates.cjs');
         assert(name in imports, "Unexpected dependency: " + name);
         return imports[name];
     }, module, module.exports);

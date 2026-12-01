@@ -18,7 +18,7 @@ const react = { createElement: (type, props, ...children) => ({ type, props: { .
     useMemo: fn => fn(), useState: initial => { const store = slots, i = cursor++;
         if (!(i in store)) store[i] = typeof initial === "function" ? initial() : initial;
         return [store[i], next => { store[i] = typeof next === "function" ? next(store[i]) : next; }]; } };
-const imports = {
+const imports = { 
     react: { __esModule: true, default: react, ...react },
     "react-native": { Text: "Text", View: "View", StyleSheet: { create: x => x }, useWindowDimensions: () => ({ fontScale }) },
     "@expo/vector-icons": { Ionicons: "Icon" }, "../../context/ThemeContext": { useTheme: () => ({ colors: palette }) },

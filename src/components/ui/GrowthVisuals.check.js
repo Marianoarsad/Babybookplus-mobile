@@ -77,6 +77,8 @@ const contrast = (a,b) => (Math.max(luminance(a),luminance(b))+0.05)/(Math.min(l
         assert.deepEqual(material, theme.paletteFor(undefined,"boy",scheme).growthSurface, "Growth reference colors are child-theme independent");
         const measurement = { date:"2026-10-09",weight:16.81,height:103.49,head_circumference:49.61 };
         let tree = h.draw("NeumorphicMeasurements",{measurement});
+        assert(!nodes(tree).some(n => n.type === "CountUpNumber"));
+        assert.equal(nodes(tree).filter(n => n.type === "Text" && n.props.selectable && ["16.81", "103.49", "49.61"].includes(text(n))).length, 3);
         for (const value of [16.81,103.49,49.61,"2026-10-09"]) assert(text(tree).includes(String(value)), "Real values and date are preserved");
         const row = nodes(tree).find(n => n.props.onLayout);
         assert.equal(row.props.style.flexDirection,"row");

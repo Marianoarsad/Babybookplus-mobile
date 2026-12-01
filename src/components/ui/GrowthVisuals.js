@@ -1,6 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { CountUpNumber } from "./RollingNumber";
-import useReducedMotion from "./useReducedMotion";
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "../../context/ThemeContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -45,7 +43,6 @@ export function NeumorphicMeasurements({ measurement }) {
     const { t } = useLanguage();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const [rowWidth, setRowWidth] = useState(0);
-    const reducedMotion = useReducedMotion();
     const roomy = (rowWidth - space.sm * 2) / 3 >= 132;
     return <View style={styles.summary}>
         <GrowthBackground kind="section" radius={24} />
@@ -65,8 +62,7 @@ export function NeumorphicMeasurements({ measurement }) {
                 <View style={[styles.reading, roomy && styles.readingRoomy]}>
                     <Text style={styles.label}>{t(metric.label)}</Text>
                     {measurement?.[metric.field] != null ? <>
-                        <CountUpNumber label={String(measurement[metric.field])} style={styles.value}
-                            width={rowWidth} reducedMotion={reducedMotion} />
+                        <Text selectable style={styles.value}>{String(measurement[metric.field])}</Text>
                         <Text style={styles.unit}>{metric.unit}</Text>
                     </> : <Text style={styles.empty}>{measurement ? "—" : t("growthNoRecordYet")}</Text>}
                 </View>

@@ -2,11 +2,12 @@ import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../context/ThemeContext";
-import { MIN_TOUCH, type } from "../../theme";
+import { type } from "../../theme";
 import { durationText, shortTime } from "../../utils/dates";
 import { SectionContainerCard } from "../common/Cards";
 import Gradient from "./Gradient";
 import { MilkIcon, SolidFoodIcon } from "./RecordIcon";
+import { ProfileViewAllButton } from "./ProfileVisuals";
 
 export function recentFeedingAmount(entry) {
     if (entry.entryType === "solid") return "";
@@ -33,12 +34,7 @@ export default function TodaysFeedingOverviewCard({ summary, onViewAll, onOpenEn
         style={styles.panel} titleStyle={styles.title} headerStyle={styles.header}
         background={<Gradient pointerEvents="none" colors={colors.feedingToday.panel}
             style={[StyleSheet.absoluteFill, { borderRadius: 26 }]} />}
-        action={<Pressable onPress={onViewAll} accessibilityRole="button" accessibilityLabel="View all nutrition records"
-            style={styles.viewAll}>
-            <Gradient pointerEvents="none" colors={colors.feedingToday.time} style={[StyleSheet.absoluteFill, styles.pillBackground]} />
-            <Text style={styles.viewAllText}>View All</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.feedingToday.accent} />
-        </Pressable>}>
+        action={<ProfileViewAllButton onPress={onViewAll} accessibilityLabel="View all nutrition records" />}>
         <View testID="today-feeding-overview-body" onLayout={event => setWidth(event.nativeEvent.layout.width)}
             style={[styles.body, !horizontal && styles.bodyStacked]}>
             <View accessible accessibilityLabel={`${summary.totalEntries} ${summary.totalEntries === 1 ? "feed" : "feeds"} logged today`}
@@ -75,9 +71,6 @@ const makeStyles = colors => {
         panel: { padding: 16, borderRadius: 26, backgroundColor: p.panel[0], boxShadow: p.panelShadow, overflow: "visible" },
         header: { marginBottom: 12 },
         title: { ...type.title, color: p.text, fontSize: 18 },
-        viewAll: { minHeight: MIN_TOUCH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5,
-            paddingHorizontal: 13, borderRadius: 22, backgroundColor: p.time[0], boxShadow: p.tileShadow, overflow: "visible" },
-        pillBackground: { borderRadius: 22 }, viewAllText: { ...type.bodyStrong, color: p.accent },
         body: { flexDirection: "row", alignItems: "center", gap: 10 },
         bodyStacked: { flexDirection: "column", alignItems: "stretch" },
         feedCount: { width: 92, minHeight: 60, alignItems: "center", justifyContent: "center", flexShrink: 0, alignSelf: "center" },

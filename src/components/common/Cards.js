@@ -199,7 +199,6 @@ export function ListEntryCard({ title, titleAccessory, subtitle, subtitleNumberO
 // ordinary photo memories retain their category artwork and record identity.
 export function MemoryVisualCard({
     title,
-    description,
     date,
     photoUrl,
     onClick,
@@ -239,9 +238,6 @@ export function MemoryVisualCard({
             </View>
             <View style={styles.memoryCaption}>
                 <Text style={styles.memoryTitle}>{title}</Text>
-                {description ? (
-                    <Text style={styles.memoryDesc}>{description}</Text>
-                ) : null}
                 {kind === "milestone" ? <Text style={styles.memoryKind}>Milestone</Text> : null}
                 <View style={styles.memoryDate}><MemoryDateRow date={date} /></View>
             </View>
@@ -429,7 +425,6 @@ const makeStyles = (colors) => StyleSheet.create({
     memoryCaption: { flex: 1, paddingTop: 8, paddingHorizontal: 2, paddingBottom: 4 },
     memoryDate: { marginTop: "auto" },
     memoryTitle: { ...type.bodyStrong, fontSize: 15, lineHeight: 20, color: colors.memoriesSurface.text },
-    memoryDesc: { ...type.caption, color: colors.memoriesSurface.secondary, marginTop: 4 },
     memoryKind: { ...type.caption, color: colors.memoriesSurface.secondary, marginTop: 6 },
 
     emptyCard: {

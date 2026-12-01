@@ -302,13 +302,10 @@ export default function Dashboard({
             ) : null}
 
 
-            {/* Active share-code notice — easy to generate a code in Share
-                Records and forget it's still open, so this surfaces it here
-                too. Zero codes stays visible once the confirmed list has loaded. */}
-            <ActiveShareCodeItem count={activeShares.length} expiresAt={soonestShare?.expiration_date} now={shareTime}
-                loading={!sharesCache.hasFetched && dashboardLoading}
-                unavailable={!sharesCache.hasFetched && !dashboardLoading}
-                onPress={() => nav("share", null, { section: "activeRecentShares" })} />
+            {soonestShare ? (
+                <ActiveShareCodeItem count={activeShares.length} expiresAt={soonestShare.expiration_date} now={shareTime}
+                    onPress={() => nav("share", null, { section: "activeRecentShares" })} />
+            ) : null}
 
             {/* Vaccination progress */}
             <VaccinationProgressCard completed={vaxProgress?.completed} total={vaxProgress?.total}

@@ -34,11 +34,11 @@ export function toLocalISO(date) {
 }
 
 // "12 Mar 2025". Returns "" for anything unparseable so callers can fall back.
-export function shortDate(value) {
+export function shortDate(value, formatMonth) {
     if (!value) return "";
     const d = new Date(`${String(value).slice(0, 10)}T00:00:00`);
     if (isNaN(d.getTime())) return "";
-    return `${String(d.getDate()).padStart(2, "0")} ${d.toLocaleDateString("en-US", { month: "short" })} ${d.getFullYear()}`;
+    return `${String(d.getDate()).padStart(2, "0")} ${formatMonth ? formatMonth(d) : d.toLocaleDateString("en-US", { month: "short" })} ${d.getFullYear()}`;
 }
 
 // Read the stored calendar date directly; never convert date-only records to UTC.

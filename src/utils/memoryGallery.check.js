@@ -11,7 +11,7 @@ new Function("module", "exports", compile("dates.js"))(dates, dates.exports);
 const gallery = { exports: {} };
 const categories = { exports: {} };
 new Function("module", "exports", compile("milestoneChecklist.js"))(categories, categories.exports);
-new Function("require", "module", "exports", compile("memoryGallery.js"))(name => name.endsWith("dates") ? dates.exports : categories.exports, gallery, gallery.exports);
+new Function("require", "module", "exports", compile("memoryGallery.js"))(name => name.endsWith(".cjs") ? require(name) : name.endsWith("dates") ? dates.exports : categories.exports, gallery, gallery.exports);
 const { memoryGalleryView, GALLERY_DEFAULTS } = gallery.exports;
 const fixtures = Object.freeze([
     ...Array.from({ length: 12 }, (_, i) => Object.freeze({ id: String(i), kind: i % 2 ? "milestone" : "memory",

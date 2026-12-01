@@ -1,11 +1,28 @@
-# Migration verification — 31 October 2026
+﻿> Web demo published — 12 November 2026: https://babybook-plus.expo.app/ now uses the current BabyBook-Mobile source, deployment `mb261112a`. All 133 live runtime files match the audited export; hosted API health and production CORS pass. Typecheck passes; Jest is 91/92 with the documented test-harness reference error; focused checks remain 93/108 with the same 15 failures. The user owns visual and functional verification, which remains pending. Previous deployment `ugvdmiyrtw` is verified for rollback. See [WEB_DEMO_RELEASE.md](WEB_DEMO_RELEASE.md). The following Android/performance notes are historical.
+
+> Latest UI fix, 11 November: the Milk measure selector in Nutrition Over Time now occupies its own row below the Milk heading/average and above the plot. Styling, options, callbacks and calculations are unchanged. NutritionTrendChart's 28 checks, NutritionVisuals' theme/layout/menu/motion checks and typecheck pass. On Pixel_6_API_30 (Android11/x86), the updated normal release APK passed cold launch, native placement/scroll inspection, dropdown anchoring/options and Back dismissal. Feeds remained selected; no record writes or new crash-buffer entries. Browser/physical-device/iOS checks remain unavailable; no new performance gain is claimed.
+>
+> Current API30 APK: `.cache/performance/native/normal-current-nutrition-filter.apk`, SHA-256 `3b8f796ef4d1d3ad1b4047dbb3d9c710e2623b06c3eec4ab0414ec976a928640`; existing signer, nondebuggable/nonprofileable, x86+x86_64, Google configured, no fixture markers. Evidence/source hashes: `.cache/nutrition-filter/`. API35 retains the preceding APK; this fix was verified on API30 only.
+
+> Earlier performance closeout, 11 November: [Growth/Nutrition implementation and final verification](PERFORMANCE_TABS.md). Requested graph reveals/count-ups were removed. Growth commits improved 20.3%, but frame p95 stayed 200 ms and JS event delay regressed; no overall acceptance pass was claimed. Other candidates were restored. Normal signed APKs and saved sessions were restored on API35/API30. Jest 21 suites/92 tests and typecheck passed; focused checks were 93/108 with the same 15 existing failures. Older sections below are historical.
+
+> Earlier 11 November: [date-formatting trial](PERFORMANCE_REDRAW.md) and [six graphics experiments](ANDROID_GRAPHICS_SIMPLIFICATION.md) were restored after acceptance testing.
+
+# Migration verification â€” 31 October 2026
+
+> Latest glass-detail experiment: [Android filtered reflections and highlights](ANDROID_GLASS_DETAIL_PERFORMANCE.md). The candidate improved button-sequence frames but failed the agreed regression gate and was restored. The approved static backdrops remain.
+
+
+> Latest scoped graphics experiment: [Android blur comparison](ANDROID_BLUR_PERFORMANCE.md). Static Android surfaces substantially improved measured frames and were retained by explicit user acceptance of the narrowly failed JS input-delay gate. iOS/web blur is unchanged.
+
+> Current performance verification: [9 November release measurements, regressions and APK status](PERFORMANCE_2026-11-09.md). Earlier performance sections below are historical and are not the current acceptance baseline.
 
 This report supersedes the earlier form/settings verification block in MIGRATION.md. It records a read-only walkthrough, not proof of complete feature or pixel parity.
 
 ## Environment and comparison
 
-- Reference: signed-in original Expo app at http://localhost:8082 in Chrome. Compared Profile, Appearance/light and dark, Search, feeding form structure and Conditions artwork. Chrome was set to 411 × 891 CSS pixels when maximized; its smaller window clamped the viewport, including during the final Conditions artwork comparison. Do not interpret those smaller captures as pixel comparisons at 411 px.
-- Destination: existing development client `com.babybookplus`, Metro 8083, API 4000; Pixel 6 Pro API 36 x86_64, approximately 411 × 891 dp including Android system bars.
+- Reference: signed-in original Expo app at http://localhost:8082 in Chrome. Compared Profile, Appearance/light and dark, Search, feeding form structure and Conditions artwork. Chrome was set to 411 Ã— 891 CSS pixels when maximized; its smaller window clamped the viewport, including during the final Conditions artwork comparison. Do not interpret those smaller captures as pixel comparisons at 411 px.
+- Destination: existing development client `com.babybookplus`, Metro 8083, API 4000; Pixel 6 Pro API 36 x86_64, approximately 411 Ã— 891 dp including Android system bars.
 - Selected the same child for comparison. Automatic/Light preferences were restored in both apps. Blue light/dark and pink dark were also observed on Android; this is not every screen in every palette.
 - Browser and emulator clocks differ. Daily feeding values/date defaults and per-installation shortcut history are not reliable visual-parity comparisons without synchronizing those states.
 - Original Expo source remains unchanged: all 387 recorded SHA-256 hashes match.
@@ -123,3 +140,51 @@ Preserved glass, SVG filters, shadows and animation settings. Equivalent overlap
 Verified: TypeScript, 34 Jest tests, record-store checks, new readDedup.check.js, and targeted API/Search/GlassLighting lint. Existing Dashboard/ScrollContext exhaustive-deps errors remain. Updated cached-navigation mocks understand GlossyEditIcon and FlatList headers/rows; that suite reaches a later existing sharing-action fixture mismatch. The loading suite stops at its Growth skeleton assertion.
 
 Browser verification is blocked by the missing Playwright extension. Native screenshot output was rejected by automatic approval review because the captured desktop included unrelated private content. No visual-parity, animation-timing or release-performance improvement is certified. No APK was rebuilt/installed, no app storage cleared, and no records changed. Matching release-build frame/memory measurements and native/browser interaction verification remain required before claiming a measured speedup.
+
+
+## Responsiveness implementation follow-up ? 8 November 2026
+
+**Source-verified partial implementation. Mobile performance remains unverified; the accepted plan is not fully complete.** Earlier release figures are historical and are not this pass's baseline.
+
+### Changes
+
+Recent Activity now uses existing child/session record caches and useScreenRefresh. All four reads use nonblocking mode. Cached rows survive failed refreshes; unknown or failed history is not fabricated as empty. Pagination resets on child changes. Mutation locks and refresh invalidation remain intact.
+
+Search prepares lowercase keys and stable chronological ordering once per source identity, then filters without sorting each typed query. Preparation uses stable merge passes. Both preparation and filtering yield every 128 operations; the scheduler yields after approximately 4 ms and cancels obsolete query/source/child work and unmounted work. Counts and rows publish together for the current index/query; existing skeletons cover pending work. No matches are truncated.
+
+The stale readDedup test now separates ordinary freshness reuse from forced refresh and checks failure cleanup, independent abortable/confirmed-only reads, and late write/session responses. apiActivity's stale source assertions follow the current delegated Growth/Nutrition skeletons and modal blur contexts. Search harnesses understand the existing FlatList/Field structure; separate Jest tests execute asynchronous work and cleanup. The Gallery CPU script labels unpaired runs current instead of after.
+
+### Desktop CPU diagnostic, not phone performance
+
+Windows Node v26.13.0; five samples after warmup; six query prefixes per sample. Complete ordered output is asserted equal to the old filter/sort algorithm. Additional index-preparation cost is reported separately per data revision.
+
+| Records | Samples | Original six queries median | Indexed six queries median | Index preparation median |
+| --- | --- | --- | --- | --- |
+| 20 | 5 | 0.02 ms | 0.01 ms | 0.01 ms |
+| 1000 | 5 | 2.62 ms | 0.12 ms | 0.66 ms |
+| 15000 | 5 | 43.33 ms | 2.39 ms | 13.56 ms |
+
+Reproduce: node scripts/search-performance-check.cjs. Raw summary: .cache/performance/current-pass/search-cpu.jsonl. Original screen snapshots are beside it. The diagnostic drains generators synchronously to isolate CPU work: it excludes runtime scheduling and establishes neither input latency nor FPS.
+
+### Native evidence and outstanding measurements
+
+ADB initially timed out. Restarting its identified hung server and reconnecting the offline transport recovered access. Device: Android API 30, x86 primary ABI, 1080x2400, com.babybookplus version 1.0, DEBUGGABLE. Perfetto, atrace and simpleperf exist. The installed APK predates these source changes. API 35 AVD BabyBook_Google_API_35 is installed but was not started.
+
+| Scenario | Device/build | Matched native samples | Frame/input/memory/network before ? after | Traces |
+| --- | --- | --- | --- | --- |
+| Cold launch/readiness | API 30 x86; existing debug identified only | 0 | Not measured | None |
+| Five tabs, scrolling, Recent Activity, child switching | No matched fixture release pair | 0 | Not measured | None |
+| Search typing | Desktop CPU result above is separate | 0 | Not measured | None |
+| Add/cancel, sheets, keyboard, foreground refresh | No matched fixture release pair | 0 | Not measured | None |
+
+No live scenario was replayed against the signed-in production account because notification synchronization and reminder scheduling/cancellation are side-effectful. A fixture-only native harness and matched baseline/candidate releases remain to be built. Device access is recovered, not a continuing blocker. No JS/React device profile, native render trace, new APK, installation, current-source native cold relaunch or final crash-buffer inspection is claimed.
+
+### Checks and limits
+
+Jest: 15 suites / 71 tests pass. TypeScript passes. Focused recordStore, readDedup, cacheNavigation, apiActivity, Search screen/helpers, Gallery, AnimatedReveal, ActionSheet, RecordFormSheet, GrowthVisuals, WHO growth (77 cases), immunization summary and feeding statistics (86 cases) pass. Runtime-file targeted ESLint: zero errors and five existing inline-style warnings. Full lint and the full parity suite were not rerun.
+
+Mocked regressions cover complete stable Search results at 0/20/15,000 records, immutable input, cancellation, replacement queries/children and unmount cleanup. Activity cases cover cold, empty, failed, partially failed retained rows and child isolation. These are source/mock checks, not live visual or medical-write verification.
+
+Remaining accepted-plan work: safe native fixture harness, release/profileable baseline/candidate pair, three repeated cold/warm scenario runs, JS/React/native/request correlation, API 35 live-blur/light-dark/large-font/reduced-motion recordings, normal-source cold relaunch and crash inspection, browser/iOS/physical-device verification. Native SVG reuse, store identity changes, shell isolation, background/reminder changes, animation-driver changes and further virtualization were not implemented without measured attribution. No mobile speedup is certified.
+
+Glass, SVG filters, blur policy, artwork, shadows, animation timing, clinical calculations, API contracts, signing and dependencies were not changed. No sibling source, real medical/account/notification data, hosting or database was changed. No cloud build or deployment was started.

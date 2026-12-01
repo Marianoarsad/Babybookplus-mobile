@@ -36,8 +36,14 @@ for(colors of [...Object.values(theme.PALETTES),...Object.values(theme.DARK_PALE
  assert.equal(identity.props.style.flexDirection,"row");assert.equal(identity.props.style.alignItems,"center");
  assert.equal(identity.children[0].type,visuals.ProfilePhoto);
  assert(text(identity.children[1]).includes("Alex Test"));assert(text(identity.children[1]).includes("12 months"));
- const action=find(tree,"view-baby-profile");
- assert.equal(identity.children.length,3);assert.equal(identity.children[2],action);
+ const actionNode=find(tree,"view-baby-profile");
+ assert.equal(identity.children.length,3);assert.equal(identity.children[2],actionNode);
+ assert.equal(actionNode.type,visuals.ProfileViewAllButton);
+ const action=draw(actionNode.type,actionNode.props);
+ assert.equal(action.type,visuals.ProfileControl);
+ assert(text(action).includes("View All"));
+ assert.equal(action.props.accessibilityLabel,"View all profile details for Alex Test");
+ assert(nodes(action).some(n=>n.props.name==="chevron-forward"));
  assert.equal(action.props.style.alignSelf,"flex-start");assert.equal(action.props.style.flexShrink,0);
  assert.equal(action.props.style.width,width>=700?132:width<360?96:108);
  assert.equal(identity.children[0].props.size,width>=700?96:width<360?64:72);
@@ -48,7 +54,7 @@ for(colors of [...Object.values(theme.PALETTES),...Object.values(theme.DARK_PALE
  assert(nodes(homeMetrics).filter(n=>n.type==="GrowthMetricIcon").every(n=>n.props.size===40));
  assert.deepEqual(homeMetrics.children.map(n=>n.props.style.borderLeftWidth),[0,1,1]);
  for(const hidden of ["Blood Type","Allergies","Hereditary","Hide details","Nickname","Born "])assert(!text(tree).includes(hidden));
- find(tree,"view-baby-profile").props.onPress();assert.equal(opened,1);
+ action.props.onPress();assert.equal(opened,1);
  assert.equal(nodes(tree).find(n=>n.type===visuals.ProfilePhoto).props.onChangePhoto,undefined);
  const staticPhoto=draw(visuals.ProfilePhoto,{profile});
  assert(!nodes(staticPhoto).some(n=>n.props.name==="camera"||n.props.onPress||n.props.accessibilityRole==="button"));

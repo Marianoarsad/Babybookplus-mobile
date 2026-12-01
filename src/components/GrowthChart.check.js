@@ -46,7 +46,7 @@ function load(file) {
         if (name === "./ui/GlassLighting") return { __esModule: true, default: "GlassLighting" };
         if (name === "./ui/Skeleton") return { SkeletonBlock: "Skeleton" };
         const target = path.resolve(path.dirname(file), name);
-        return name.endsWith(".json") ? require(target) : load(target + ".js");
+        return /\.(json|cjs)$/.test(name) ? require(target) : load(target + ".js");
     };
     new Function("require", "module", "exports", "globalThis", code)(mocked, module, module.exports, { ResizeObserver });
     return module.exports;

@@ -91,6 +91,9 @@ export default function GlassHeaderButton({ icon, onPress, badgeCount = 0, disab
             }]} />
             <View style={styles.face}>
                 {Platform.OS === "web" ? <View testID="header-glass-backdrop" pointerEvents="none" accessible={false} style={[styles.blur, styles.webBlur]} /> :
+                    Platform.OS === "android" ? <View testID="header-frosted-backdrop" pointerEvents="none" accessible={false}
+                        accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        style={[styles.blur, { backgroundColor: colors.pageGradient[1] }]} /> :
                     <BlurView pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                     blurTarget={blurTarget} blurMethod={Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined}
                     blurReductionFactor={2} intensity={30}

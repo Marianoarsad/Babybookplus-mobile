@@ -8,6 +8,7 @@ import { space, radius, shadow, type } from "../theme";
 import { useScreenPadBottom, useScreenPadTop } from "../utils/responsive";
 import { useScroll } from "../context/ScrollContext";
 import { api } from "../utils/api";
+import { useRecordCache, useScreenRefresh } from "../utils/useRecords";
 import { EmptyStateCard } from "./common/Cards";
 import { AppointmentsSkeleton } from "./ui/Skeleton";
 import { useRefreshControl } from "./ui/useRefreshControl";
@@ -15,6 +16,7 @@ import ShowMore from "./ui/ShowMore";
 import AnimatedReveal from "./ui/AnimatedReveal";
 import { feedRowSummary } from "../utils/adapters";
 import { todayLocal } from "../utils/dates";
+import { compareRecordDates } from "../utils/compareRecordDates.cjs";
 
 // Full activity history remains independent of Home's summary cards.
 export default function AllActivity({ profile }) {
@@ -24,89 +26,77 @@ export default function AllActivity({ profile }) {
     const padTop = useScreenPadTop();
 
     const { scrollProps } = useScroll();
-    const [activity, setActivity] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const vaxCache = useRecordCache(profile.id, "vaccinations");
+    const checkupCache = useRecordCache(profile.id, "checkups");
+    const nutritionCache = useRecordCache(profile.id, "nutrition");
+    const milestoneCache = useRecordCache(profile.id, "milestones");
     const [visibleCount, setVisibleCount] = useState(10);
-
-    const load = useCallback(() => {
-        let active = true;
-        (async () => {
-            setLoading(true);
-            try {
-                const [vax, checkups, nutrition, milestones] = await Promise.all([
-                    api.listRecords(profile.id, "vaccinations").catch(() => []),
-                    api.listRecords(profile.id, "checkups").catch(() => []),
-                    api.listRecords(profile.id, "nutrition").catch(() => []),
-                    api.listRecords(profile.id, "milestones").catch(() => []),
-                ]);
-                if (!active) return;
-                const todayStr = todayLocal();
-                const items = [];
-                (vax || [])
-                    .filter((v) => v.status === "completed" && v.date_given)
-                    .forEach((v) =>
-                        items.push({
-                            key: `vax-${v.id}`,
-                            title: "Vaccination Logged",
-                            subtitle: v.vaccine_name || "Vaccine",
-                            date: String(v.date_given).slice(0, 10),
-                            vaccine: true,
-                            tone: "primary",
-                        }),
-                    );
-                (checkups || [])
-                    .filter((c) => c.checkup_date)
-                    .forEach((c) =>
-                        items.push({
-                            key: `chk-${c.id}`,
-                            title: "Wellness Checkup",
-                            subtitle: c.title || c.doctor_name || "Checkup",
-                            date: String(c.checkup_date).slice(0, 10),
-                            recordCategory: "checkup",
-                            tone: "danger",
-                        }),
-                    );
-                (nutrition || []).forEach((n) => {
-                    items.push({
-                        key: `nut-${n.id}`,
-                        title: "Feeding Logged",
-                        subtitle: feedRowSummary(n),
-                        date: String(n.entry_date).slice(0, 10),
-                        icon: "restaurant",
-                        solidFood: n.entry_type === "solid",
-                        milkFeed: (n.entry_type || "milk") === "milk",
-                        tone: "success",
-                    });
-                });
-                (milestones || [])
-                    .filter((m) => m.is_completed && m.date_recorded)
-                    .forEach((m) =>
-                        items.push({
-                            key: `ms-${m.id}`,
-                            title: "Milestone Reached",
-                            subtitle: m.title || "Milestone",
-                            date: String(m.date_recorded).slice(0, 10),
-                            milestone: true,
-                            tone: "info",
-                        }),
-                    );
-                const past = items.filter((i) => i.date && i.date <= todayStr);
-                past.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-                setActivity(past);
-            } catch (e) {
-                console.log("load all activity:", e.message);
-            } finally {
-                if (active) setLoading(false);
-            }
-        })();
-        return () => {
-            active = false;
-        };
+    const load = useCallback(async () => {
+        const resources = ["vaccinations", "checkups", "nutrition", "milestones"];
+        const outcomes = await Promise.allSettled(resources.map(resource =>
+            api.listRecords(profile.id, resource, { loading: "nonblocking" })));
+        return resources.filter((_, index) => outcomes[index].status === "rejected");
     }, [profile.id]);
-
-    useEffect(() => load(), [load]);
-
-    const refreshControl = useRefreshControl(loading, load);
+    const { refreshing: loading, failures, refresh } = useScreenRefresh(profile.id, load);
+    const complete = [vaxCache, checkupCache, nutritionCache, milestoneCache].every(cache => cache.hasFetched);
+    const vax = vaxCache.rows, checkups = checkupCache.rows, nutrition = nutritionCache.rows, milestones = milestoneCache.rows;
+    useEffect(() => setVisibleCount(10), [profile.id]);
+    const activity = useMemo(() => {
+        const todayStr = todayLocal();
+        const items = [];
+        (vax || [])
+            .filter((v) => v.status === "completed" && v.date_given)
+            .forEach((v) =>
+                items.push({
+                    key: `vax-${v.id}`,
+                    title: "Vaccination Logged",
+                    subtitle: v.vaccine_name || "Vaccine",
+                    date: String(v.date_given).slice(0, 10),
+                    vaccine: true,
+                    tone: "primary",
+                }),
+            );
+        (checkups || [])
+            .filter((c) => c.checkup_date)
+            .forEach((c) =>
+                items.push({
+                    key: `chk-${c.id}`,
+                    title: "Wellness Checkup",
+                    subtitle: c.title || c.doctor_name || "Checkup",
+                    date: String(c.checkup_date).slice(0, 10),
+                    recordCategory: "checkup",
+                    tone: "danger",
+                }),
+            );
+        (nutrition || []).forEach((n) => {
+            items.push({
+                key: `nut-${n.id}`,
+                title: "Feeding Logged",
+                subtitle: feedRowSummary(n),
+                date: String(n.entry_date).slice(0, 10),
+                icon: "restaurant",
+                solidFood: n.entry_type === "solid",
+                milkFeed: (n.entry_type || "milk") === "milk",
+                tone: "success",
+            });
+        });
+        (milestones || [])
+            .filter((m) => m.is_completed && m.date_recorded)
+            .forEach((m) =>
+                items.push({
+                    key: `ms-${m.id}`,
+                    title: "Milestone Reached",
+                    subtitle: m.title || "Milestone",
+                    date: String(m.date_recorded).slice(0, 10),
+                    milestone: true,
+                    tone: "info",
+                }),
+            );
+        const past = items.filter((i) => i.date && i.date <= todayStr);
+        past.sort((a, b) => compareRecordDates(b.date || "", a.date || ""));
+        return past;
+    }, [vax, checkups, nutrition, milestones]);
+    const refreshControl = useRefreshControl(loading, refresh);
 
     const toneColor = { primary: colors.primary, danger: colors.danger, success: colors.success, info: colors.info };
 
@@ -119,10 +109,16 @@ export default function AllActivity({ profile }) {
             {...scrollProps}
         >
             <AnimatedReveal contentStyle={recordListLayout.content}>
-            {loading && activity.length === 0 ? (
+            {failures.length > 0 ? <View accessibilityRole="alert">
+                <Text style={styles.activitySubtitle}>Some activity could not be refreshed.</Text>
+                <TouchableOpacity onPress={refresh} accessibilityRole="button" accessibilityLabel="Retry activity">
+                    <Text style={styles.activityTitle}>Retry</Text>
+                </TouchableOpacity>
+            </View> : null}
+            {loading && !complete && activity.length === 0 ? (
                 <AppointmentsSkeleton />
             ) : !loading && activity.length === 0 ? (
-                <EmptyStateCard message="No activity yet." icon="time-outline" />
+                <EmptyStateCard message={complete ? "No activity yet." : "Activity is unavailable. Please retry."} icon="time-outline" />
             ) : (
                 <View style={styles.activityCard}>
                     {activity.slice(0, visibleCount).map((a, idx, shown) => {

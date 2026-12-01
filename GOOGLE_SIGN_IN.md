@@ -30,7 +30,7 @@ other backend variables were replaced.
 ## Account behavior
 
 The migrated Android and browser auth screens offer Google only. The reference
-`../front-end` and shared backend Facebook compatibility remain unchanged.
+`../BabyBook-Web/front-end` and shared backend Facebook compatibility remain unchanged.
 
 - Linked Google identities restore the existing BabyBook+ account.
 - An email match requires the BabyBook+ password before linking; no automatic merge.

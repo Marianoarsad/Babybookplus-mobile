@@ -1,4 +1,5 @@
 import { validCalendarDate, monthLabel } from "./dates";
+import { compareRecordDates } from "./compareRecordDates.cjs";
 import { resolveDevelopmentCategory } from "./milestoneChecklist";
 
 export const GALLERY_DEFAULTS = Object.freeze({ category: "all", developmentCategory: "all", query: "", sort: "newest", visible: 10 });
@@ -14,7 +15,7 @@ export function memoryGalleryView(items, { category = "all", developmentCategory
         .map((item, index) => ({ item, index, date: validCalendarDate(item.date) ? String(item.date).slice(0, 10) : "" }))
         .sort((a, b) => {
             if (!a.date || !b.date) return Number(!a.date) - Number(!b.date) || a.index - b.index;
-            return (sort === "oldest" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) || a.index - b.index;
+            return (sort === "oldest" ? compareRecordDates(a.date, b.date) : compareRecordDates(b.date, a.date)) || a.index - b.index;
         });
     const groups = [];
     for (const { item, date } of matching.slice(0, visible)) {

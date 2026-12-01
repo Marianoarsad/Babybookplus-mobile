@@ -95,10 +95,10 @@ export function NutritionMixLegend({ summary }) {
         {groups.map((group, index) => <View key={index} style={styles.legendRow}>
             {group.map(item => <View key={item.key} testID={`feeding-legend-${item.key}`} accessible
                 accessibilityLabel={`${item.label === "Milk" ? "Milk (breastmilk only)" : item.label}, ${feedingPercentage(percentage(summary.distribution, item.key))}`} style={styles.legend}>
-                <Gradient colors={p.row} style={[StyleSheet.absoluteFill, { borderRadius: 24, boxShadow: "inset 0 2px 2px " + p.highlight }]} />
                 <Gradient colors={p[item.tone]} style={styles.dot} />
-                <Text style={styles.legendLabel}>{item.label}</Text>
-                <Text style={styles.legendValue}>{feedingPercentage(percentage(summary.distribution, item.key))}</Text>
+                <Text style={styles.legendLabel}>{item.label}{' '}
+                    <Text style={styles.legendValue}>{feedingPercentage(percentage(summary.distribution, item.key))}</Text>
+                </Text>
             </View>)}
         </View>)}
     </View>;
@@ -107,6 +107,6 @@ const makeStyles = p => StyleSheet.create({
     chart: { width: "100%", alignItems: "center", marginTop: 4, marginBottom: 10 },
     center: { alignItems: "center", justifyContent: "center" }, centerValue: { ...type.heading, fontSize: 36, lineHeight: 43, textAlign: "center", color: p.text }, centerText: { ...type.body, fontSize: 16, lineHeight: 22, textAlign: "center", color: p.secondary },
     legends: { gap: 8, marginBottom: 16, overflow: "visible" }, legendRow: { flexDirection: "row", gap: 8, alignItems: "stretch" },
-    legend: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 24, boxShadow: p.itemShadow },
-    dot: { width: 12, height: 12, borderRadius: 6, flexShrink: 0 }, legendLabel: { ...type.caption, fontSize: 12, color: p.text, flex: 1, minWidth: 0 }, legendValue: { ...type.label, fontSize: 12, color: p.secondary, textAlign: "right", flexShrink: 0 },
+    legend: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 10 },
+    dot: { width: 12, height: 12, borderRadius: 6, flexShrink: 0 }, legendLabel: { ...type.caption, fontSize: 12, color: p.text, flex: 1, minWidth: 0 }, legendValue: { ...type.label, fontSize: 12, color: p.secondary },
 });

@@ -1,13 +1,11 @@
-import GlossyEditIcon from "./ui/GlossyEditIcon";
 import NeumorphicCard from './ui/NeumorphicCard';
-import { measureConfirmationAnchor } from "../utils/confirmationPosition.cjs";
 import ScreenHeader, { useDetailHeader } from "./ui/ScreenHeader";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, View, Text, StyleSheet, Image, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurTargetView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Circle, Path } from "react-native-svg";
+import { GrowthMetricIcon } from "./ui/GrowthVisuals";
 import { useTheme } from "../context/ThemeContext";
 import { type } from "../theme";
 import { ageAtDate, shortDate } from "../utils/dates";
@@ -27,20 +25,14 @@ import { DeleteConfirmation } from "./ui/RecordFormSheet";
 import { DashboardControl } from "./ui/ConsultationsAppointmentsCard";
 import { useToast } from "./ui/Toast";
 
-function DetailIcon({ name, tone = "blue", size = 42, milestone = false, calendar = false, baby = false, destructive = false }) {
-    const { colors } = useTheme(), p = colors.appointmentDashboard, art = colors.profileSurface;
-    if (milestone) return <RecordIcon category="milestone" size={size} />;
-    return <Gradient accessible={false} pointerEvents="none" colors={art.icon[tone]}
+function DateIcon({ size }) {
+    const { colors } = useTheme();
+    const p = colors.appointmentDashboard, art = colors.profileSurface;
+    return <Gradient accessible={false} pointerEvents="none" colors={art.icon.blue}
         style={{ width: size, height: size, borderRadius: size / 2, flexShrink: 0, alignItems: "center", justifyContent: "center",
             boxShadow: `${p.rowShadow}, inset 1px 2px 3px ${p.highlight}` }}>
-        {calendar ? <Image accessible={false} source={require("../assets/navbar/calendar-blue.png")}
-            resizeMode="contain" style={{ width: size * 0.7, height: size * 0.7 }} /> : baby ?
-            <Svg accessible={false} aria-hidden width={size * 0.7} height={size * 0.7} viewBox="0 0 36 36" style={{ position: "relative" }}>
-                <Path d="M7 17c-5-1-5 7 0 7M29 17c5-1 5 7 0 7" fill="none" stroke={art.glyph[tone]} strokeWidth="2.5" />
-                <Circle cx="18" cy="20" r="12" fill={p.reflection} fillOpacity="0.4" stroke={art.glyph[tone]} strokeWidth="2.5" />
-                <Path d="M18 11c8-7-2-10-3-5s8 5 6-1M14 25q4 4 8 0" fill="none" stroke={art.glyph[tone]} strokeWidth="2.5" strokeLinecap="round" />
-                <Circle cx="13" cy="19" r="1.3" fill={art.glyph[tone]} /><Circle cx="23" cy="19" r="1.3" fill={art.glyph[tone]} />
-            </Svg> : <Ionicons name={name} size={size * 0.53} color={destructive ? colors.danger : art.glyph[tone]} />}
+        <Image accessible={false} source={require("../assets/navbar/calendar-blue.png")}
+            resizeMode="contain" style={{ width: size * 0.7, height: size * 0.7 }} />
     </Gradient>;
 }
 
@@ -70,7 +62,7 @@ function Detail({ id, profile, recordKind, epoch, onClose }) {
     const memory = raw ? (recordKind === "milestone" ? milestoneToApp(raw) : memoryToApp(raw)) : null;
     const label = recordKind === "milestone" ? "Milestone" : "Photo Memory";
     const toast = useToast(), menuRef = useRef(null), blurTarget = useRef(null), pending = useRef(false), active = useRef(true);
-    const deleteAnchor = useRef(null), deleteTrigger = useRef(null);
+    const deleteAnchor = useRef(null);
     const [anchor, setAnchor] = useState(null), [zoom, setZoom] = useState(false), [editing, setEditing] = useState(false);
     const [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(""), [deleteError, setDeleteError] = useState("");
     useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
@@ -101,26 +93,25 @@ function Detail({ id, profile, recordKind, epoch, onClose }) {
         if (result === "saved") toast.success("Original photo saved");
         else toast.info({ shared: "Photo share completed", presented: "Photo share sheet closed", requested: "Download requested. Check your browser's downloads." }[result]);
     });
-    const actions = [
-        { key: "share", label: "Share", icon: "share-social-outline", tone: "blue", onPress: () => exportPhoto("share"), photo: true },
-        { key: "download", label: "Download", icon: "download-outline", tone: "mint", onPress: () => exportPhoto("download"), photo: true },
-        { key: "favorite", label: memory.isFavorite ? "Favorited" : "Add to Favorites", icon: memory.isFavorite ? "heart" : "heart-outline", tone: "pink", onPress: favorite },
-        { key: "delete", label: "Delete", icon: "trash-outline", tone: "pink", onPress: confirmDelete },
-    ];
     const close = () => { if (!pending.current) onClose(); };
-    const compact = width < 350 || fontScale > 1.2;
-    const menuActions = [{ key: "edit", label: "Edit", icon: "pencil-outline", tone: "blue", onPress: edit },
-        ...actions.filter(action => !action.photo || memory.photoUrl).map(action => ({ ...action,
-            label: action.key === "favorite" && memory.isFavorite ? "Remove from Favorites" : action.label }))];
+    const iconSize = width < 350 || fontScale > 1.2 ? 32 : 36;
+    const glyph = colors.profileSurface.glyph;
+    const menuActions = [
+        { key: "edit", icon: "pencil-outline", color: glyph.blue, label: "Edit", onPress: edit },
+        { key: "share", icon: "share-social-outline", color: glyph.blue, label: "Share", onPress: () => exportPhoto("share"), photo: true },
+        { key: "download", icon: "download-outline", color: glyph.mint, label: "Download", onPress: () => exportPhoto("download"), photo: true },
+        { key: "favorite", icon: memory.isFavorite ? "heart" : "heart-outline", color: glyph.pink, label: memory.isFavorite ? "Remove from Favorites" : "Add to Favorites", onPress: favorite },
+        { key: "delete", icon: "trash-outline", color: colors.danger, label: "Delete", onPress: confirmDelete },
+    ].filter(action => !action.photo || memory.photoUrl);
     return <Modal visible animationType="fade" onRequestClose={close}>
         <BlurTargetView ref={blurTarget} style={styles.root}>
         <Gradient colors={[colors.pageGradient[0], p.panel[1], p.panel[2]]} style={styles.root}>
             <ScreenHeader {...header.headerProps} title={`${label} Detail`} onBack={close} disabled={!!busy}
                 actions={
-                <DashboardControl ref={menuRef} material={{ surface: p.control }} radius={25} style={styles.roundControl}
+                <DashboardControl ref={menuRef} appearance="text" radius={25} style={styles.roundControl}
                     disabled={!!busy} accessibilityRole="button" accessibilityLabel="More record actions" accessibilityState={{ expanded: !!anchor, disabled: !!busy }}
                     onPress={() => menuRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))}>
-                    <Ionicons name="ellipsis-horizontal" size={23} color={p.azure} />
+                    <Ionicons name="ellipsis-horizontal" size={23} color={colors.text} />
                 </DashboardControl> } />
 
             <Animated.ScrollView {...header.scrollProps} contentContainerStyle={[styles.content, header.contentStyle, { paddingLeft: Math.max(insets.left, 16), paddingRight: Math.max(insets.right, 16), paddingBottom: insets.bottom + 28 }]}
@@ -136,33 +127,16 @@ function Detail({ id, profile, recordKind, epoch, onClose }) {
                     </View>
                 </DashboardControl>
                 <NeumorphicCard testID="memory-details-panel" style={styles.details}>
-                    <View style={styles.titleRow}>
-                        <DetailIcon milestone={recordKind === "milestone"} name="book-outline" tone="gold" />
-                        <View style={styles.titleBody}><Text style={styles.label}>Title</Text><Text style={styles.memoryTitle}>{memory.title || "Untitled"}</Text><View style={styles.accent} /></View>
-                    </View>
+                    <View style={styles.titleBody}><Text style={styles.memoryTitle}>{memory.title || "Untitled"}</Text><View style={styles.accent} /></View>
                     <View style={styles.divider} />
-                    <View style={styles.notesRow}><DetailIcon name="document-text-outline" /><View style={styles.titleBody}>
-                        <Text style={styles.notesLabel}>NOTES</Text><Text style={styles.notes}>{memory.description || "No notes were added."}</Text>
-                    </View></View>
+                    <Text style={styles.notes}>{memory.description || "No notes were added."}</Text>
                 </NeumorphicCard>
                 <View testID="memory-metadata-row" style={styles.metrics}>
-                    <Metric label="Date" value={memory.date ? shortDate(memory.date) : "Not recorded"} styles={styles} palette={p} icon={<DetailIcon size={compact ? 32 : 36} calendar />} />
-                    <Metric label="Age" value={ageAtDate(profile.dateOfBirth, memory.date)} styles={styles} palette={p} icon={<DetailIcon size={compact ? 32 : 36} tone="lavender" baby />} />
-                    <Metric label="Type" value={developmentCategoryLabel(memory, recordKind)} styles={styles} palette={p} icon={recordKind === "milestone"
-                        ? <DetailIcon size={compact ? 32 : 36} milestone /> : <RecordIcon category="memory" size={compact ? 32 : 36} />} />
+                    <Metric label="Date" value={memory.date ? shortDate(memory.date) : "Not recorded"} styles={styles} palette={p} icon={<DateIcon size={iconSize} />} />
+                    <Metric label="Age" value={ageAtDate(profile.dateOfBirth, memory.date)} styles={styles} palette={p} icon={<GrowthMetricIcon metric="head" circular size={iconSize} />} />
+                    <Metric label="Type" value={developmentCategoryLabel(memory, recordKind)} styles={styles} palette={p}
+                        icon={<RecordIcon category={recordKind} size={iconSize} />} />
                 </View>
-                <NeumorphicCard testID="memory-action-tray" style={styles.actionTray}>
-                    {actions.map(action => <DashboardControl key={action.key} material={{ surface: p.row }} appearance="text" radius={18}
-                        ref={action.key === "delete" ? deleteTrigger : undefined}
-                        style={[styles.action, (busy || (action.photo && !memory.photoUrl)) && { opacity: 0.5 }]}
-                        onPress={action.key === "delete" ? event => measureConfirmationAnchor(deleteTrigger, event, action.onPress) : action.onPress}
-                        disabled={!!busy || (action.photo && !memory.photoUrl)} accessibilityRole="button" accessibilityLabel={action.label}
-                        accessibilityHint={action.photo && !memory.photoUrl ? "No photo is attached to this record" : undefined}
-                        accessibilityState={{ disabled: !!busy || (action.photo && !memory.photoUrl), busy: busy === action.key, ...(action.key === "favorite" ? { selected: memory.isFavorite } : {}) }}>
-                        <DetailIcon name={action.icon} tone={action.tone} size={compact ? 40 : 46} />
-                        <Text style={styles.actionLabel}>{action.label}</Text>
-                    </DashboardControl>)}
-                </NeumorphicCard>
                 {!memory.photoUrl && <Text style={styles.photoHint}>No photo is attached. Share and Download are unavailable.</Text>}
             </Animated.ScrollView>
         </Gradient>
@@ -170,8 +144,10 @@ function Detail({ id, profile, recordKind, epoch, onClose }) {
         <AnchoredMenu visible={!!anchor} anchor={anchor} onClose={() => setAnchor(null)} appearance="actions" blurTarget={blurTarget} dimBackdrop={false}>
             {menuActions.map((action, index) => <AnchoredMenuItem key={action.key} label={action.label} onPress={action.onPress}
                 onPressWithAnchor={action.key === "delete" ? action.onPress : undefined}
-                iconOnly={action.key === "edit"} variant="action" divider={index < menuActions.length - 1} disabled={!!busy}
-                leading={action.key === "edit" ? <GlossyEditIcon size={40} /> : <DetailIcon name={action.icon} tone={action.tone} size={40} destructive={action.key === "delete"} />} />)}
+                variant="action" divider={index < menuActions.length - 1} disabled={!!busy}
+                leading={<View style={styles.menuIcon} accessible={false}>
+                    <Ionicons name={action.icon} size={24} color={action.color} accessible={false} />
+                </View>} />)}
         </AnchoredMenu>
         <ImageViewer visible={zoom} uri={memory.photoUrl} onClose={() => setZoom(false)} />
         {editing ? <AddMemoryModal visible profile={profile} editMemory={memory} recordKind={recordKind} onClose={() => setEditing(false)} /> : null}
@@ -200,15 +176,11 @@ const makeStyles = p => StyleSheet.create({
     metricLabel: { fontSize: 12, textAlign: "center" },
     value: { ...type.body, fontSize: 14, lineHeight: 20, fontWeight: "800", color: p.text, textAlign: "center" },
     details: { padding: 16, borderRadius: 24 },
-    titleRow: { flexDirection: "row", alignItems: "center", gap: 12 }, titleBody: { flex: 1, minWidth: 0, gap: 5 },
+    titleBody: { minWidth: 0, gap: 5 },
     memoryTitle: { ...type.heading, fontSize: 22, lineHeight: 28, fontWeight: "800", color: p.text },
     accent: { width: 32, height: 3, borderRadius: 2, backgroundColor: p.azure, marginTop: 3 },
     divider: { height: 1, backgroundColor: p.divider, marginVertical: 18 },
-    notesRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-    notesLabel: { ...type.caption, fontSize: 12, color: p.secondary, fontWeight: "700", letterSpacing: 0.7 },
     notes: { ...type.body, fontSize: 16, lineHeight: 24, color: p.text },
-    actionTray: { flexDirection: "row", alignItems: "stretch", gap: 4, borderRadius: 24, padding: 16 },
-    action: { flex: 1, alignItems: "center", gap: 9, paddingVertical: 4, minWidth: 0 },
-    actionLabel: { ...type.caption, fontSize: 12, lineHeight: 17, color: p.secondary, textAlign: "center", fontWeight: "600" },
+    menuIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
     photoHint: { ...type.caption, color: p.secondary, textAlign: "center" },
 });

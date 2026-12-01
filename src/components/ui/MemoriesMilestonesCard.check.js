@@ -33,7 +33,7 @@ const react = {
         if (!(id in state.slots)) state.slots[id] = initial;
         return [state.slots[id], value => { state.slots[id] = typeof value === "function" ? value(state.slots[id]) : value; }];
     },
-    useId: () => `memory-${sequence++}`, memo: component => component,
+    useId: () => `memory-${sequence++}`, memo: component => component, forwardRef: component => component,
     useEffect(fn, deps) {
         if (!hooks) return fn();
         const state = hooks, id = state.cursor++, previous = state.slots[id];
@@ -63,6 +63,7 @@ const overrides = {
     "context/ThemeContext.js": { useTheme: () => ({ colors }) },
     "context/ScrollContext.js": { __esModule: true, default: scrollContext },
     "components/ui/Gradient.js": { __esModule: true, default: "Gradient" },
+    "components/ui/GrowthVisuals.js": { GrowthMetricIcon: "GrowthMetricIcon" },
     "components/ui/GlassLighting.js": { __esModule: true, default: "GlassLighting" },
     "components/ui/useSoftPress.js": { __esModule: true, default: () => ({ respond() {}, transform: [] }) },
     "components/ui/useReducedMotion.js": { __esModule: true, default: () => true },
@@ -106,11 +107,22 @@ for (const palette of [theme.PALETTES.boy, theme.PALETTES.girl, theme.PALETTES.n
         let opened = null, viewed = 0;
         const tree = Card({ records, onOpenMemory: record => opened = record, onViewAll: () => viewed++ });
         const buttons = nodes(tree).filter(node => node.type === "Pressable");
-        buttons.find(node => node.props.accessibilityLabel === "See all memories and milestones").props.onPress();
+        const viewAll = buttons.find(node => node.props.accessibilityLabel === "View all memories and milestones");
+        assert.equal(text(viewAll), "View All");
+        assert.equal(merge(viewAll.props.style).borderRadius, 23);
+        assert.equal(merge(viewAll.props.style).width, available < 360 ? 96 : 108);
+        assert(nodes(viewAll).some(node => node.props.colors === palette.profileSurface.surface));
+        viewAll.props.onPress();
         assert.equal(viewed, 1);
-        const cards = buttons.filter(node => node.props.accessibilityLabel?.startsWith("View "));
+        const cards = buttons.filter(node => node !== viewAll && node.props.accessibilityLabel?.startsWith("View "));
         assert.equal(cards.length, 4);
-        cards.forEach((node, index) => { node.props.onPress(); assert.equal(opened, records[index]); });
+        cards.forEach((node, index) => {
+            const record = records[index];
+            assert(text(node).includes(record.title));
+            assert(!text(node).includes(record.description), "Home previews omit saved notes");
+            node.props.onPress();
+            assert.equal(opened, record);
+        });
         const itemWrappers = nodes(tree).filter(node => node.type === "AnimatedView" && merge(node.props.style).flex === 1);
         assert.equal(itemWrappers.length, 4);
         for (const item of itemWrappers) {
@@ -175,6 +187,13 @@ for (const palette of [theme.PALETTES.boy, theme.PALETTES.girl, theme.PALETTES.n
             onChangeView: patch => state = { ...state, ...patch, visible: 10 }, onShowMore: () => more++, onOpenRecord: record => opened = record });
         let tree = draw();
         assert(text(tree).includes("Memories & Milestones"));
+        const toolbar = nodes(tree).find(node => node.type === "View" && node.props.children[1]?.props.onAnchorChange);
+        const [categoryColumn, sortColumn] = toolbar.props.children;
+        assert.equal(merge(toolbar.props.style).flexDirection, "row");
+        assert.notEqual(merge(toolbar.props.style).flexWrap, "wrap");
+        assert(nodes(categoryColumn).some(node => node.props.testID === "gallery-category-select"));
+        assert(sortColumn.props.accessibilityLabel.startsWith("Filter and sort memories"));
+        assert(merge(sortColumn.props.containerStyle).flex > merge(categoryColumn.props.style).flex);
         assert(!nodes(tree).some(node => node.props.accessibilityLabel?.startsWith("Add ")));
         const buttons = nodes(tree).filter(node => node.type === "Pressable");
         const rows = buttons.filter(node => node.props.accessibilityLabel?.startsWith("View "));
@@ -184,6 +203,7 @@ for (const palette of [theme.PALETTES.boy, theme.PALETTES.girl, theme.PALETTES.n
             assert.equal(merge(row.props.style).flexDirection, "row");
             row.props.onPress();
             assert(collectionRecords.includes(opened));
+            assert(!text(row).includes(opened.description), "Saved notes are omitted from the Gallery row");
             assert.equal(nodes(row).filter(node => node.type === "Pressable").length, 1, "Chevron never adds a duplicate handler");
             assert(!text(row).includes("Not categorized"), "Unassigned records have no category badge");
             assert.equal(nodes(row).filter(node => node.type === "View" && merge(node.props.style).borderRadius === 999

@@ -1,9 +1,8 @@
 import React from "react";
 import { Platform, View, Text, useWindowDimensions } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../context/ThemeContext";
 import { type } from "../../theme";
-import { ProfilePanel, ProfilePhoto, ProfileControl, ProfileMetrics } from "./ProfileVisuals";
+import { ProfilePanel, ProfilePhoto, ProfileViewAllButton, ProfileMetrics } from "./ProfileVisuals";
 
 export default function BabyProfileCard({ profile, age, measurements, onViewProfile, loading, unavailable }) {
     const { colors } = useTheme();
@@ -23,15 +22,8 @@ export default function BabyProfileCard({ profile, age, measurements, onViewProf
                 <Text style={{ ...type.body, ...wrap, fontSize: wide ? 16 : narrow ? 13 : 14,
                     lineHeight: wide ? 22 : narrow ? 18 : 20, color: p.secondary }}>{age || "Age not recorded"}</Text>
             </View>
-            <ProfileControl radius={23} onPress={onViewProfile} accessibilityRole="button"
-                accessibilityLabel={`View ${profile.name}'s profile`} testID="view-baby-profile"
-                style={{ alignSelf: "flex-start", flexShrink: 0, width: wide ? 132 : narrow ? 96 : 108,
-                    flexDirection: "row", alignItems: "center", justifyContent: "center",
-                    paddingHorizontal: wide ? 10 : 6, paddingVertical: 8, gap: wide ? 6 : 4 }}>
-                <Text style={{ ...type.label, ...wrap, fontSize: wide ? 14 : 13, lineHeight: wide ? 18 : 17,
-                    color: p.accent, flexShrink: 1, minWidth: 0, textAlign: "center" }}>View Profile</Text>
-                <Ionicons name="chevron-forward" size={wide ? 17 : 14} color={p.accent} />
-            </ProfileControl>
+            <ProfileViewAllButton onPress={onViewProfile}
+                accessibilityLabel={`View all profile details for ${profile.name}`} testID="view-baby-profile" />
         </View>
         <ProfileMetrics compact measurements={measurements} loading={loading} unavailable={unavailable} />
     </ProfilePanel>;

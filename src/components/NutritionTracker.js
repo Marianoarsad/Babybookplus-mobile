@@ -3,11 +3,16 @@ import { SolidFoodIcon, MilkIcon } from "./ui/RecordIcon";
 import MilkTypeCard from "./ui/MilkTypeCard";
 import { NutritionBackground, NutritionControl } from "./ui/NutritionVisuals";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Platform, AppState } from "react-native";
+import { Animated, View, Text, StyleSheet, TouchableOpacity, TextInput, Platform, AppState } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { settingsSelectionStyle, radius, space, shadow, type, MIN_TOUCH } from "../theme";
 import { useScreenPadBottom, useScreenPadTop } from "../utils/responsive";
 import { useTheme } from "../context/ThemeContext";
+import { ScrollContext } from "../context/ScrollContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppModal from "./ui/AppModal";
+import Gradient from "./ui/Gradient";
+import ScreenHeader, { useDetailHeader } from "./ui/ScreenHeader";
 import { api } from "../utils/api";
 import { useRecords, useConfirmedRecords, useRecordCache, useScreenRefresh, useRecordSave } from "../utils/useRecords";
 import { nutritionToApp, nutritionFormToRecord, feedVolumeMl } from "../utils/adapters";
@@ -94,6 +99,39 @@ const NUTRITION_CHART_KEYS = NUTRITION_CHARTS.map((chart) => chart.key);
 const emptyForm = (prefs, entryType = "milk") =>
     nutritionFormDefaults(prefs, entryType, todayLocal(), nowLocalTime());
 
+function NutritionCardDetail({ title, onClose, card, children }) {
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
+    const header = useDetailHeader();
+    const scroll = useMemo(() => ({
+        scrollY: header.headerProps.scrollY,
+        headerHeight: header.contentStyle.paddingTop - space.md,
+        tabBarHeight: 0,
+    }), [header.headerProps.scrollY, header.contentStyle.paddingTop]);
+
+    return <AppModal animationType="slide" onRequestClose={onClose}>
+        <Gradient colors={colors.pageGradient} style={detailStyles.root}>
+            <ScreenHeader {...header.headerProps} title={title} onBack={onClose} />
+            <ScrollContext.Provider value={scroll}>
+                <Animated.ScrollView {...header.scrollProps}
+                    contentContainerStyle={[detailStyles.content, header.contentStyle, {
+                        paddingLeft: Math.max(insets.left, space.lg),
+                        paddingRight: Math.max(insets.right, space.lg),
+                        paddingBottom: insets.bottom + space.lg,
+                    }]} keyboardShouldPersistTaps="handled">
+                    {card}
+                </Animated.ScrollView>
+                {children}
+            </ScrollContext.Provider>
+        </Gradient>
+    </AppModal>;
+}
+
+const detailStyles = StyleSheet.create({
+    root: { flex: 1 },
+    content: { width: "100%", maxWidth: 800, alignSelf: "center" },
+});
+
 export default function NutritionTracker({ profile, childId, initialAction, initialRecord, navKey, savedDateView, onDateViewChange, blurTarget }) {
     // `profile` is the whole child; childId stays accepted so an older call
     // site can't silently break the screen.
@@ -119,9 +157,12 @@ export default function NutritionTracker({ profile, childId, initialAction, init
     const [deletingId, setDeletingId] = useState(null);
     const deletePending = useRef(null);
     const [detailEntry, setDetailEntry] = useState(null);
+    const [cardDestination, setCardDestination] = useState(null);
+    const cardDetail = cardDestination?.childId === id ? cardDestination.kind : null;
+    const openCardDetail = kind => setCardDestination({ kind, childId: id });
     const handledEntryNavKey = useRef(null);
     const nutritionScrollRef = useRef(null);
-    useEffect(() => { setDetailEntry(null); handledEntryNavKey.current = null; }, [id]);
+    useEffect(() => { setCardDestination(null); setDetailEntry(null); handledEntryNavKey.current = null; }, [id]);
     const [deleteCandidate, setDeleteCandidate] = useState(null);
     const deleteAnchor = useRef(null);
     const [showModal, setShowModal] = useState(false);
@@ -470,107 +511,7 @@ export default function NutritionTracker({ profile, childId, initialAction, init
         deleteLabel: detailEntry.entryType === "milk" ? "Delete milk entry" : "Delete solid food entry",
     } : null;
 
-    return (
-        <PullToRefreshScrollView scope={id} refreshing={loading} onRefresh={load} scrollRef={nutritionScrollRef}
-            error={refreshFailures.length ? "Some records could not be refreshed. Please retry." : ""}
-            style={styles.container}
-            contentContainerStyle={[styles.content, { paddingTop: padTop, paddingBottom: padBottom }]}
-            keyboardShouldPersistTaps="handled"
-        >
-            <FeedingBreakdownCard date={today} summary={feedingSummary} entriesVisible={showFeedingEntries}
-                onToggleEntries={() => setShowFeedingEntries(visible => !visible)} onOpenEntry={setDetailEntry}
-                entryTitle={entryTitle} loading={loading} loadFailed={refreshFailures.includes("nutrition")} onRetry={load} />
-
-            <SectionContainerCard title="Nutrition Over Time" subtitle="Milk and solid-food trends"
-                background={<NutritionBackground kind="panel" radius={28} />}
-                style={styles.nutritionPanel} minimumTitleWidth={112}
-                action={<View style={styles.chartControls}>
-                    <NutritionDateFilter
-                        key={profile.id}
-                        blurTarget={blurTarget}
-                        value={dateView}
-                        onChange={applyDateView}
-                        minimumDate={minimumDate}
-                        availableDates={availableDates}
-                    />
-                    <NutritionControl
-                        ref={scopeTriggerRef} circular
-                        style={styles.metricFilterButton}
-                        onPress={openScopeMenu}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: scopeMenuOpen }}
-                        accessibilityLabel={`Nutrition chart filter, ${chartKeys.length} charts shown`}
-                    >
-                        <MaterialCommunityIcons name="tune" size={26} color={colors.nutritionSurface.histogramAccent} />
-                    </NutritionControl>
-                </View>}>
-
-                <View style={styles.trendCharts}>
-                    {showMilkChart ? (
-                        <NutritionTrendChart
-                            title="Milk"
-                            headerIcon={<MilkIcon size={48} showBackground={false} />}
-                            bars={milkBars}
-                            unit={activeMeasure.unit}
-                            color={colors.nutritionSurface.series}
-                            dateWindow={rangeObj}
-                            datePreset={dateView.preset}
-                            average={milkBucketAverage}
-                            granularity={milkGranularity}
-                            loading={loading}
-                            emptyMessage="No milk entries in this period yet."
-                            headerControl={(
-                                <MilkMeasureSelect key={id} selected={activeMeasure} options={measures}
-                                    onSelect={setMeasure} blurTarget={blurTarget} />
-                            )}
-                        />
-                    ) : null}
-                    {showFoodChart ? (
-                        <View style={styles.foodChart}>
-                            <NutritionTrendChart
-                                title="Food"
-                                headerIcon={<SolidFoodIcon size={48} showBackground={false} />}
-                                bars={foodBars}
-                                unit="entries"
-                                color={colors.nutritionSurface.series}
-                                dateWindow={rangeObj}
-                                datePreset={dateView.preset}
-                                average={foodBucketAverage}
-                                granularity={foodGranularity}
-                                loading={loading}
-                                emptyMessage="No food entries in this period yet."
-                            />
-                        </View>
-                    ) : null}
-                </View>
-            </SectionContainerCard>
-
-            <GlassChartFilterPopover
-                visible={scopeMenuOpen}
-                anchor={scopeMenuAnchor}
-                onClose={() => setScopeMenuOpen(false)}
-                blurTarget={blurTarget}
-                title="Nutrition charts"
-                closeLabel="Close nutrition chart filter"
-                options={NUTRITION_CHARTS.map(chart => ({
-                    ...chart,
-                    icon: chart.key === "food" ? <SolidFoodIcon size={40} /> : <MilkIcon size={40} />,
-                }))}
-                selectedKeys={chartKeys}
-                onToggle={key => setChartKeys(current => toggleRequiredKey(current, key, NUTRITION_CHART_KEYS))}
-                testIDPrefix="nutrition-chart-toggle"
-            />
-
-
-
-            <MilkTypeCard key={`milk-types-${id}`} feeds={milk} today={today} minimumDate={minimumDate}
-                feedsUnavailable={!nutritionCache.hasFetched} feedsFailed={refreshFailures.includes("nutrition")} onOpenEntry={setDetailEntry} />
-
-            <SolidFoodsCard key={`solid-foods-${id}`} entries={entries} dob={dob} today={today}
-                unavailable={!nutritionCache.hasFetched} failed={refreshFailures.includes("nutrition")}
-                onRetry={load} onOpenEntry={setDetailEntry} />
-
-
+    const recordOverlays = <>
             <PlanDetail
                 visible={!!detailEntry}
                 plan={nutritionDetailPlan}
@@ -589,7 +530,7 @@ export default function NutritionTracker({ profile, childId, initialAction, init
                 visible={!!deleteCandidate}
                 title={deleteCandidate?.entryType === "milk" ? "Delete milk entry?" : "Delete solid food entry?"}
                 message={deleteCandidate?.entryType === "solid" ? "Delete this solid food entry? This cannot be undone." : "Delete this nutrition entry? This cannot be undone."}
-                blurTarget={blurTarget}
+                blurTarget={cardDetail ? undefined : blurTarget}
                 busy={deletingId === deleteCandidate?.id}
                 onCancel={() => setDeleteCandidate(null)}
                 onConfirm={() => handleDelete(deleteCandidate?.id)}
@@ -897,7 +838,115 @@ export default function NutritionTracker({ profile, childId, initialAction, init
 
                 </RecordFormGroup>
             </RecordFormSheet>
-        </PullToRefreshScrollView>
+    </>;
+
+    return (
+        <>
+        <PullToRefreshScrollView scope={id} refreshing={loading} onRefresh={load} scrollRef={nutritionScrollRef}
+            error={refreshFailures.length ? "Some records could not be refreshed. Please retry." : ""}
+            style={styles.container}
+            contentContainerStyle={[styles.content, { paddingTop: padTop, paddingBottom: padBottom }]}
+            keyboardShouldPersistTaps="handled"
+        >
+            <FeedingBreakdownCard date={today} summary={feedingSummary} entriesVisible={showFeedingEntries}
+                onToggleEntries={() => setShowFeedingEntries(visible => !visible)} onOpenEntry={setDetailEntry}
+                entryTitle={entryTitle} loading={loading} loadFailed={refreshFailures.includes("nutrition")} onRetry={load} />
+
+            <SectionContainerCard title="Nutrition Over Time" subtitle="Milk and solid-food trends"
+                background={<NutritionBackground kind="panel" radius={28} />}
+                style={styles.nutritionPanel} minimumTitleWidth={112}
+                action={<View style={styles.chartControls}>
+                    <NutritionDateFilter
+                        key={profile.id}
+                        blurTarget={blurTarget}
+                        value={dateView}
+                        onChange={applyDateView}
+                        minimumDate={minimumDate}
+                        availableDates={availableDates}
+                    />
+                    <NutritionControl
+                        ref={scopeTriggerRef} circular
+                        style={styles.metricFilterButton}
+                        onPress={openScopeMenu}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: scopeMenuOpen }}
+                        accessibilityLabel={`Nutrition chart filter, ${chartKeys.length} charts shown`}
+                    >
+                        <MaterialCommunityIcons name="tune" size={26} color={colors.nutritionSurface.histogramAccent} />
+                    </NutritionControl>
+                </View>}>
+
+                <View style={styles.trendCharts}>
+                    {showMilkChart ? (
+                        <NutritionTrendChart
+                            title="Milk"
+                            headerIcon={<MilkIcon size={48} showBackground={false} />}
+                            bars={milkBars}
+                            unit={activeMeasure.unit}
+                            color={colors.nutritionSurface.series}
+                            dateWindow={rangeObj}
+                            datePreset={dateView.preset}
+                            average={milkBucketAverage}
+                            granularity={milkGranularity}
+                            loading={loading}
+                            emptyMessage="No milk entries in this period yet."
+                            onViewDetail={() => openCardDetail("milk")}
+                            detailAccessibilityLabel="View Milk Type details"
+                            headerControl={(
+                                <MilkMeasureSelect key={id} selected={activeMeasure} options={measures}
+                                    onSelect={setMeasure} blurTarget={blurTarget} />
+                            )}
+                        />
+                    ) : null}
+                    {showFoodChart ? (
+                        <View style={styles.foodChart}>
+                            <NutritionTrendChart
+                                title="Food"
+                                headerIcon={<SolidFoodIcon size={48} showBackground={false} />}
+                                bars={foodBars}
+                                unit="entries"
+                                color={colors.nutritionSurface.series}
+                                dateWindow={rangeObj}
+                                datePreset={dateView.preset}
+                                average={foodBucketAverage}
+                                granularity={foodGranularity}
+                                loading={loading}
+                                emptyMessage="No food entries in this period yet."
+                                onViewDetail={() => openCardDetail("food")}
+                                detailAccessibilityLabel="View Solid Foods details"
+                            />
+                        </View>
+                    ) : null}
+                </View>
+            </SectionContainerCard>
+
+            <GlassChartFilterPopover
+                visible={scopeMenuOpen}
+                anchor={scopeMenuAnchor}
+                onClose={() => setScopeMenuOpen(false)}
+                blurTarget={blurTarget}
+                title="Nutrition charts"
+                closeLabel="Close nutrition chart filter"
+                options={NUTRITION_CHARTS.map(chart => ({
+                    ...chart,
+                    icon: chart.key === "food" ? <SolidFoodIcon size={40} /> : <MilkIcon size={40} />,
+                }))}
+                selectedKeys={chartKeys}
+                onToggle={key => setChartKeys(current => toggleRequiredKey(current, key, NUTRITION_CHART_KEYS))}
+                testIDPrefix="nutrition-chart-toggle"
+            />
+            </PullToRefreshScrollView>
+            {cardDetail ? <NutritionCardDetail
+                title={cardDetail === "milk" ? "Milk Type" : "Solid Foods"}
+                onClose={() => setCardDestination(null)}
+                card={cardDetail === "milk" ? <MilkTypeCard key={`milk-types-${id}`} feeds={milk} today={today} minimumDate={minimumDate}
+                feedsUnavailable={!nutritionCache.hasFetched} feedsFailed={refreshFailures.includes("nutrition")} onOpenEntry={setDetailEntry} />
+                    : <SolidFoodsCard key={`solid-foods-${id}`} entries={entries} dob={dob} today={today}
+                unavailable={!nutritionCache.hasFetched} failed={refreshFailures.includes("nutrition")}
+                onRetry={load} onOpenEntry={setDetailEntry} />}>
+                {recordOverlays}
+            </NutritionCardDetail> : recordOverlays}
+        </>
     );
 }
 

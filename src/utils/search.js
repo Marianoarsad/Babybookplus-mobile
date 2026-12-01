@@ -1,3 +1,5 @@
+import { compareRecordDates } from './compareRecordDates.cjs';
+
 const clean = (value) => String(value || "").trim().replace(/\s+/g, " ");
 
 export function addRecentSearch(history, term, limit = 6) {
@@ -8,7 +10,7 @@ export function addRecentSearch(history, term, limit = 6) {
 
 export function searchSuggestions(items, fallbacks, limit = 8) {
     const recentTitles = [...(items || [])]
-        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
+        .sort((a, b) => compareRecordDates(String(b.date || ""), String(a.date || "")))
         .map((item) => clean(item.title))
         .filter((title) => title && title.length <= 32);
     const seen = new Set();

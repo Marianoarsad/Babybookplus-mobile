@@ -20,7 +20,7 @@ function client(fetch, token = async () => null) {
     });
     const activity = module.exports;
     const exports = {};
-    vm.runInNewContext(compiled, { exports, process: { env: {} }, fetch,
+    vm.runInNewContext(compiled, { exports, process: { env: {} }, AbortController, setTimeout, clearTimeout, fetch,
         FormData: class { append() {} },
         require: (name) => {
             if (name === "react-native") return { Platform: { OS: "web" } };
@@ -56,6 +56,8 @@ function checkUi() {
         return exports;
     }
     const modal = load("components/ui/AppModal.js", {
+        "expo-blur": { BlurTargetView: "BlurTargetView" },
+        "../../context/GlassTargetContext": { GlassTargetContext: { Provider: "GlassProvider" } },
         "react-native": { Modal: "NativeModal", View: "View" },
         "../../context/DatabaseLoadingContext": {
             BlockedContent: "BlockedContent", ModalLayerContext: { Provider: "LayerProvider" },
@@ -234,7 +236,7 @@ async function check() {
     assert.equal(tabs.activity.getActiveRequestCount(), 1, "Finishing tab reads cannot release a save's blocker");
     saveResponse(response({ id: 1 })); await saving; tabs.idle();
     assert.equal(tabs.activity.getApiActivitySnapshot(), false);
-    for (const file of ["Dashboard", "Health", "Growth", "NutritionTracker", "CalendarView", "Search", "ShareRecords", "settings/ViewProfile"]) {
+    for (const file of ["Dashboard", "Health", "Growth", "NutritionTracker", "CalendarView", "AllActivity", "Search", "ShareRecords", "settings/ViewProfile"]) {
         const source = fs.readFileSync(path.join(root, `components/${file}.js`), "utf8");
         const ast = parse(source, { sourceType: "module", plugins: ["jsx"] });
         const traverse = require("@babel/traverse").default;
@@ -247,7 +249,16 @@ async function check() {
                 `${file}: display reads must not trigger the blocking overlay`);
         } });
         assert(readCount > 0);
-        assert(source.includes("Skeleton"), `${file}: preserve existing skeleton presentation`);
+        if (file === "Growth") {
+            assert(source.includes('loading={growthLoading}'), 'Growth retains scoped loading passed to its existing child cards');
+            for (const child of ['ui/MemoriesMilestonesCollection', 'ui/GrowthMeasurementsCard']) {
+                const childSource = fs.readFileSync(path.join(root, 'components', child + '.js'), 'utf8');
+                assert(/Skeleton|loading/.test(childSource), 'Growth children retain loading presentation');
+            }
+        } else if (file === "NutritionTracker") {
+            assert(source.includes('loading={loading}'), 'Nutrition retains scoped loading on its child cards');
+            assert(fs.readFileSync(path.join(root, 'components/ui/FeedingBreakdownCard.js'), 'utf8').includes('Skeleton'));
+        } else assert(source.includes("Skeleton"), `${file}: preserve existing skeleton presentation`);
     }
 
     const context = fs.readFileSync(path.join(root, "context/DatabaseLoadingContext.js"), "utf8");

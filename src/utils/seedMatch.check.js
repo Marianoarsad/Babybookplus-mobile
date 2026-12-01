@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const SEED = path.join(__dirname, "../../../back-end/src/db/seedDemoYear.js");
+const SEED = path.join(__dirname, "../../../BabyBook-Web/back-end/src/db/seedDemoYear.js");
 
 const src = fs
     .readFileSync(path.join(__dirname, "milestoneChecklist.js"), "utf8")

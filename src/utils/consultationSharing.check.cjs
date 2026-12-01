@@ -1,7 +1,7 @@
 // Run: node utils/consultationSharing.check.cjs (no network or patient data).
 const assert = require("node:assert/strict");
 const links = require("./consultationLinks.cjs");
-const server = require("../../../back-end/src/utils/shareCode");
+const server = require("../../../BabyBook-Web/back-end/src/utils/shareCode");
 const { remainingLifetime, watchConsultation } = require("./consultationSession.cjs");
 const token = server.generateShareToken(), code = server.generateCode();
 const url = server.qrPayloadForCode(code, token);

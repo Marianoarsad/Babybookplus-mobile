@@ -17,7 +17,7 @@ const react = { createElement: (type, props, ...children) => ({ type, props: { .
     useState: initial => { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial; const store = slots; return [store[i], value => store[i] = typeof value === "function" ? value(store[i]) : value]; } };
 const defaults = name => ({ __esModule: true, default: name });
 const periodSaves = [], saveTargets = [];
-const imports = { "./NeumorphicCard": {__esModule:true,default:"NeumorphicCard"}, "../ui/NeumorphicCard": {__esModule:true,default:"NeumorphicCard"},
+const imports = {  "./NeumorphicCard": {__esModule:true,default:"NeumorphicCard"}, "../ui/NeumorphicCard": {__esModule:true,default:"NeumorphicCard"},
     "./EntriesButton": { __esModule: true, default: "EntriesButton" }, react: { __esModule: true, default: react, ...react }, "react-native": { Platform: { OS: "web" }, View: "View", Text: "Text", Image: "Image", FlatList: "FlatList", ScrollView: "ScrollView", Switch: "Switch", TextInput: "Input", Pressable: "Pressable", Animated: { View: "AnimatedView" }, StyleSheet: { create: s => s }, useWindowDimensions: () => ({ fontScale, height: 844 }) },
     "react-native-svg": { __esModule: true, default: "Svg", Defs: "Defs", Line: "Line", LinearGradient: "LinearGradient", Rect: "Rect", Stop: "Stop", Path: "Path", Text: "SvgText" },
     "@expo/vector-icons": { Ionicons: "Icon" }, "../../context/ThemeContext": { useTheme: () => ({ colors: palette }) }, "../../theme": theme,

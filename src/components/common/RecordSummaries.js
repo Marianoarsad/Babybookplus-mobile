@@ -6,6 +6,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { radius, space, type } from "../../theme";
 import { shortDate, todayLocal } from "../../utils/dates";
 import { ageInDays } from "../../utils/whoGrowth";
+import { compareRecordDates } from "../../utils/compareRecordDates.cjs";
 import { solidFoodStats } from "../../utils/feedingStats";
 import Gradient from "../ui/Gradient";
 import { NeumorphicMeasurements } from "../ui/GrowthVisuals";
@@ -18,7 +19,7 @@ export function growthMeasurements(rows, dob) {
         return { id: r.id, date, day: ageInDays(dob, date), weight: number("weight"),
             height: number("height"), head_circumference: number("head_circumference"),
             measured_at: r.measured_at || null, notes: r.notes || null, raw: r };
-    }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || Number(b.id || 0) - Number(a.id || 0));
+    }).filter(Boolean).sort((a, b) => compareRecordDates(b.date, a.date) || Number(b.id || 0) - Number(a.id || 0));
 }
 
 export function LatestMeasurementsSummary({ measurement, plain = false, appearance }) {

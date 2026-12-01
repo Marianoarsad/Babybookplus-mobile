@@ -11,6 +11,7 @@ import { useScreenPadBottom, useScreenPadTop } from "../utils/responsive";
 import { api } from "../utils/api";
 import { useRecords, useScreenRefresh, useRecordSave } from "../utils/useRecords";
 import { buildCalendarEvents } from "../utils/calendarEvents";
+import { compareRecordDates } from "../utils/compareRecordDates.cjs";
 import { AppointmentsSkeleton } from "./ui/Skeleton";
 import ShowMore from "./ui/ShowMore";
 import PlansDashboardCard, { PlanAddButton, PlansEmptyState } from "./ui/PlansDashboardCard";
@@ -211,9 +212,10 @@ export default function CalendarView({ profile, onNavigate }) {
         [colors],
     );
 
-    const byTime = (a, b) =>
-        (a.time || "99:99").localeCompare(b.time || "99:99") || (a.title || "").localeCompare(b.title || "");
-    const dayEvents = useMemo(() => [...(eventsByDate[selectedDate] || [])].sort(byTime), [eventsByDate, selectedDate]);
+    const compareText = useMemo(() => new Intl.Collator().compare, []);
+    const byTime = useCallback((a, b) =>
+        compareRecordDates(a.time || "99:99", b.time || "99:99") || compareText(a.title || "", b.title || ""), [compareText]);
+    const dayEvents = useMemo(() => [...(eventsByDate[selectedDate] || [])].sort(byTime), [eventsByDate, selectedDate, byTime]);
     const incompleteDayEvents = dayEvents.filter((event) => !event.completed);
     const flatEvents = useMemo(() => Object.values(eventsByDate).flat(), [eventsByDate]);
     const today = todayISO();
@@ -224,9 +226,9 @@ export default function CalendarView({ profile, onNavigate }) {
                 .sort((a, b) => {
                     if (a.date === today && b.date !== today) return -1;
                     if (a.date !== today && b.date === today) return 1;
-                    return b.date.localeCompare(a.date) || byTime(a, b);
+                    return compareRecordDates(b.date, a.date) || byTime(a, b);
                 }),
-        [flatEvents, today],
+        [flatEvents, today, byTime],
     );
     const visibleCompletedEvents = completedEvents.slice(0, completedVisible);
     const visibleTodayCompleted = visibleCompletedEvents.filter((event) => event.date === today);
@@ -242,8 +244,8 @@ export default function CalendarView({ profile, onNavigate }) {
                         !event.courseOccurrence &&
                         ["vaccination", "checkup", "medication", "custom"].includes(event.category),
                 )
-                .sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b)),
-        [flatEvents, upcomingFrom],
+                .sort((a, b) => compareRecordDates(a.date, b.date) || byTime(a, b)),
+        [flatEvents, upcomingFrom, byTime],
     );
     const overdueEvents = useMemo(
         () =>
@@ -255,8 +257,8 @@ export default function CalendarView({ profile, onNavigate }) {
                         !event.courseOccurrence &&
                         ["vaccination", "checkup"].includes(event.category),
                 )
-                .sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b)),
-        [flatEvents, today],
+                .sort((a, b) => compareRecordDates(a.date, b.date) || byTime(a, b)),
+        [flatEvents, today, byTime],
     );
 
     const monthOptions = [-1, 0, 1].map((offset) => ({ offset, date: shiftMonthClamped(selectedDate, offset) }));

@@ -10,9 +10,13 @@ function pure(file) {
     return module.exports;
 }
 const theme = pure("../theme.js"), dictionaries = pure("../translations.js").translations;
-const all = node => node && typeof node === "object" ? [node, ...(node.props.children || []).flatMap(all)] : [];
+const all = node => node && typeof node === "object" ? [node, ...(node.props.children || []).flatMap(all),
+    ...all(node.props.ListHeaderComponent), ...all(node.props.ListFooterComponent),
+    ...(node.props.data || []).flatMap(item => all(node.props.renderItem({item})))] : [];
 const find = (tree, test) => all(tree).find(test);
-const text = node => node && typeof node === "object" ? (node.props.children || []).map(text).join("") : String(node ?? "");
+const text = node => node && typeof node === "object" ? (node.props.children || []).map(text).join("")
+    + text(node.props.ListHeaderComponent) + text(node.props.ListFooterComponent)
+    + (node.props.data || []).map(item => text(node.props.renderItem({item}))).join("") : String(node ?? "");
 const tick = () => new Promise(setImmediate);
 const luminance = hex => hex.slice(1, 7).match(/../g).map(x => parseInt(x, 16) / 255)
     .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4).reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
@@ -30,7 +34,7 @@ function harness(saved = ["Four Year Wellness Checkup", "MMR"]) {
     const fixture = { vaccinations: [{ id: 1, vaccine_name: "MMR", due_date: "2026-10-12" }],
         checkups: [{ id: 2, title: "QA Checkup entry", checkup_date: "2026-10-12" }], "medical-history": [], milestones: [],
         memories: [{ id: 3, caption: "QA Memory entry", date_recorded: "2026-10-12" }], "calendar-events": [] };
-    const imports = { react: { __esModule: true, default: react, ...react }, "react-native": { View: "View", Text: "Text", Image: "Image", KeyboardAvoidingView: "KeyboardAvoidingView", TouchableOpacity: "Button", TextInput: "Input", Animated: { ScrollView: "Scroll" }, StyleSheet: { create: s => s }, Platform: { OS: "web" }, useWindowDimensions: () => ({ width, fontScale }) },
+    const imports = { "./ui/Field": { SunkenInputSurface: "SunkenInputSurface" }, react: { __esModule: true, default: react, ...react }, "react-native": { View: "View", Text: "Text", Image: "Image", KeyboardAvoidingView: "KeyboardAvoidingView", TouchableOpacity: "Button", TextInput: "Input", Animated: { ScrollView: "Scroll", FlatList: "FlatList" }, StyleSheet: { create: s => s }, Platform: { OS: "web" }, useWindowDimensions: () => ({ width, fontScale }) },
         "@expo/vector-icons": { Ionicons: "Icon" }, "../context/ThemeContext": { useTheme: () => ({ colors: palette }) },
         "../context/LanguageContext": { useLanguage: () => ({ t: key => dictionaries[language][key] || dictionaries.en[key] }) },
         "../theme": theme, "../utils/responsive": { useScreenPadTop: () => 80, useScreenPadBottom: () => 120 },
@@ -48,6 +52,11 @@ function harness(saved = ["Four Year Wellness Checkup", "MMR"]) {
         "../assets/navbar/calendar-green.png": "calendar-green.png" };
     for (const name of ["RecordIcon", "HospitalStayIcon", "VaccineIcon", "MedicationIcon"]) imports[`./ui/${name}`] = { __esModule: true, default: name };
     Object.assign(imports["./ui/RecordIcon"], { MilkIcon: "MilkIcon", SolidFoodIcon: "SolidFoodIcon", GrowthIcon: "GrowthIcon", VaccineIcon: "VaccineIcon", CheckupIcon: "CheckupIcon", MedicationIcon: "MedicationIcon", HospitalStayIcon: "HospitalStayIcon", MilestoneIcon: "MilestoneIcon", IllnessIcon: "IllnessIcon", AllergyIcon: "AllergyIcon", HereditaryIcon: "HereditaryIcon" });
+    imports["../utils/useIndexedSearch"] = {__esModule: true, default: (items, query) => {
+        const {prepareSearch, matchSearch} = require('../utils/searchIndex.cjs');
+        const finish = iterator => { let next; do { next = iterator.next(); } while (!next.done); return next.value; };
+        return { results: query ? finish(matchSearch(finish(prepareSearch(items)), query)) : [], searching: false };
+    }};
     const module = { exports: {} };
     new Function("require", "module", "exports", compile(fs.readFileSync(path.join(__dirname, "Search.js"), "utf8")))(name => { assert(name in imports, name); return imports[name]; }, module, module.exports);
     return { writes, values, navigation, fixture,

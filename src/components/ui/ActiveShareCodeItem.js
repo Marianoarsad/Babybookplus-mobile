@@ -7,15 +7,14 @@ import { shareExpiryText } from "../../utils/activeShares";
 import NeumorphicInsetSurface from "./NeumorphicInsetSurface";
 import Gradient from "./Gradient";
 
-export default function ActiveShareCodeItem({ count, expiresAt, now, loading = false, unavailable = false, onPress }) {
+export default function ActiveShareCodeItem({ count, expiresAt, now, onPress }) {
     const { colors } = useTheme(), p = colors.infoCallout;
-    const title = loading ? "Loading share codes…" : unavailable ? "Share code status unavailable"
-        : `${count} active share code${count === 1 ? "" : "s"}`;
-    const expiry = !loading && !unavailable && count > 0 ? shareExpiryText(expiresAt, now) : null;
+    const title = `${count} active share code${count === 1 ? "" : "s"}`;
+    const expiry = shareExpiryText(expiresAt, now);
     const subtitle = expiry ? `${count === 1 ? "Expires" : "Next code expires"} ${expiry}` : null;
     return <Pressable testID="active-share-code-item" onPress={onPress} accessibilityRole="button"
         accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
-        accessibilityHint="Open active and recent shares" accessibilityState={{ busy: loading }}
+        accessibilityHint="Open active and recent shares"
         style={({ pressed, hovered, focused }) => ({ borderRadius: p.radius, marginBottom: space.lg,
             opacity: pressed ? 0.88 : hovered ? 0.96 : 1,
             ...(Platform.OS === "web" ? { outlineStyle: focused ? "solid" : "none", outlineWidth: 2,

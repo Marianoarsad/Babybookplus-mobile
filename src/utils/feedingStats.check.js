@@ -12,11 +12,12 @@ const strip = (f) =>
 
 // feedingStats depends on dates.js, so both are evaluated in one scope.
 const M = new Function(
+    "compareRecordDates",
     `${strip("dates.js")}\nconst numericInput = { digitsOnly: (value) => String(value ?? "").replace(/\\D/g, "") };\nconst conditionRecords = { conditionAttachmentType: () => null };\n${strip("adapters.js")}\n${strip("feedingStats.js")}\n` +
         `return { dailyFeedingSummary, feedingPercentage, nutritionToApp, byMoment, foodKey, todayNutritionStats, feedingMixCategory, todayFeedingMix, inRangeOf, buildBuckets, longestGap,
                   nightStats, solidFoodStats, recentFoodNames, foodSuggestions,
                   hasBreastDurations, feedVolumeMl, STARTER_FOODS };`,
-)();
+)(require("./compareRecordDates.cjs").compareRecordDates);
 
 let fail = 0;
 let ran = 0;

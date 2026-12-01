@@ -80,11 +80,13 @@ const luminance = hex => {
     const Jimp = require("jimp-compact");
     for (const file of harness().sources) {
         const image = await Jimp.read(file);
-        assert.equal(image.bitmap.width, 128); assert.equal(image.bitmap.height, 128);
-        for (const [x, y] of [[0, 0], [127, 0], [0, 127], [127, 127]]) assert.equal(image.getPixelColor(x, y) & 255, 0, "No opaque asset background");
+        const edit = file.endsWith(path.join('profile', 'edit.png'));
+        const size = edit ? 1254 : 128;
+        assert.equal(image.bitmap.width, size); assert.equal(image.bitmap.height, size);
+        for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) assert.equal(image.getPixelColor(x, y) & 255, 0, "No opaque asset background");
         let visible = 0;
-        image.scan(0, 0, 128, 128, function(x, y, index) { if (this.bitmap.data[index + 3] > 24) {
-            visible++; assert(x >= 6 && x <= 121 && y >= 6 && y <= 121, "Consistent transparent padding");
+        image.scan(0, 0, size, size, function(x, y, index) { if (this.bitmap.data[index + 3] > 24) {
+            visible++; if (!edit) assert(x >= 6 && x <= 121 && y >= 6 && y <= 121, "Consistent transparent padding");
         } });
         assert(visible > 2000, "Foreground asset is present");
         if (file.includes("search")) assert.equal(image.getPixelColor(52, 52) & 255, 0, "Search center stays open");
@@ -92,7 +94,7 @@ const luminance = hex => {
     const ids = new Set();
     for (const gender of ["boy", "girl", "neutral"]) for (const scheme of ["light", "dark"]) {
         const h = harness(gender, scheme);
-        for (const icon of ["notifications", "search", "qr", "profile"]) {
+        for (const icon of ["notifications", "search", "qr", "profile", "edit"]) {
             const blurTarget = { current: "background-only" };
             let tree = h.draw({ icon, style: { marginRight: 4 }, blurTarget });
             assert.equal(tree.props.accessibilityRole, "button");
@@ -126,11 +128,11 @@ const luminance = hex => {
             const size = icon === "notifications" ? 28 : icon === "search" || icon === "profile" ? 26 : 24;
             assert.equal(merged(glyph.props.style).width, size); assert.equal(merged(glyph.props.style).height, size);
             assert.equal(merged(glyph.props.style).left, (40 - size) / 2);
-            assert.equal(glyph.props.source, path.join(root, "assets/header", icon + (gender === "girl" ? "-pink.png" : "-blue.png")));
+            assert.equal(glyph.props.source, icon === 'edit' ? path.join(root, 'assets/profile/edit.png') : path.join(root, "assets/header", icon + (gender === "girl" ? "-pink.png" : "-blue.png")));
             assert.equal(glyph.props.resizeMode, "contain"); assert.equal(glyph.props.fadeDuration, 0);
             assert.equal(glyph.props.accessible, false);
             assert.equal(nodes(blur, "Image").length, 0, "Foreground assets remain sharp");
-            assert.equal(new Set(h.sources).size, 8);
+            assert.equal(new Set(h.sources).size, 9, "Eight header assets and the shared edit asset");
             assert(nodes(tree, "Svg").every(n => n.props.accessible === false && n.props["aria-hidden"] === true));
             for (const definition of [...nodes(tree, "LinearGradient"), ...nodes(tree, "RadialGradient")]) {
                 assert(!/[^a-zA-Z0-9_-]/.test(definition.props.id));
@@ -187,7 +189,17 @@ const luminance = hex => {
         h.cleanup(); assert(h.removed); assert(down.value.stops > 0);
     }
     const native = harness("boy", "dark", "android"); native.draw(); native.resolve(false); await Promise.resolve();
-    const tree = native.draw(); assert.equal(nodes(tree, "BlurView")[0].props.blurMethod, "dimezisBlurViewSdk31Plus"); assert.equal(nodes(tree, "BlurView")[0].props.intensity, 30); assert.equal(nodes(tree, "BlurView")[0].props.blurReductionFactor, 2); assert.equal(nodes(tree, "BlurView")[0].props.tint, "default"); assert.equal(tree.props.onHoverIn, undefined); assert.equal(tree.props.delayPressIn, undefined);
+    const tree = native.draw(); assert.equal(nodes(tree, "BlurView").length, 0); assert.equal(tree.props.onHoverIn, undefined); assert.equal(tree.props.delayPressIn, undefined);
+    for (const gender of ['boy', 'girl', 'neutral']) for (const scheme of ['light', 'dark']) {
+        const android = harness(gender, scheme, 'android'), rendered = android.draw();
+        assert.equal(nodes(rendered, 'BlurView').length, 0);
+        const surface = nodes(rendered, 'View').find(n => n.props.testID === 'header-frosted-backdrop');
+        assert.equal(merged(surface.props.style).backgroundColor, android.colors.pageGradient[1]);
+        assert.equal(surface.props.pointerEvents, 'none');
+        assert.equal(surface.props.blurTarget, undefined);
+        assert.equal(merged(surface.props.style).backdropFilter, undefined);
+        android.cleanup();
+    }
     tree.props.onPressIn({}); assert.equal(native.animations.at(-1).options.useNativeDriver, true); native.cleanup();
     for (const scheme of ["light", "dark"]) {
         const ios = harness("boy", scheme, "ios");

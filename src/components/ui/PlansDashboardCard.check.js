@@ -161,3 +161,12 @@ assert.equal(panel(nativeTree).props.accessibilityRole, undefined, "Web-only tab
 assert.equal(strip(nativeTree).props.style, undefined);
 h.cleanup();
 console.log("Plans dashboard checks passed: one panel, keyboard/focus, measured snapping and bounds, six themes/contrast, interruption and reduced motion.");
+
+for (const os of ["android", "ios", "web"]) for (const palettes of [theme.PALETTES,theme.DARK_PALETTES]) for (const colors of Object.values(palettes)) {
+    const status=harness(os);status.palette(colors);
+    for (const kind of ["today","upcoming","overdue","completed"]) {
+        const icon=status.draw(status.api.StatusArtwork,{kind});
+        assert.equal(merge(icon.props.style).boxShadow,colors.calendarSurface.dayShadow,"Status icons retain their original shadow on every platform");
+    }
+    status.cleanup();
+}
