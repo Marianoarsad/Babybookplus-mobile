@@ -2,13 +2,15 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { compileFunction } = require("node:vm");
 const { transformSync } = require("@babel/core");
 const compile = source => transformSync(source, { babelrc: false, configFile: false,
     plugins: ["@babel/plugin-transform-react-jsx", "@babel/plugin-transform-modules-commonjs"] }).code;
 const root = path.resolve(__dirname, "..");
 function load(file, imports = {}) {
     const module = { exports: {} };
-    new Function("require", "module", "exports", compile(fs.readFileSync(path.join(root, file), "utf8")))(name => {
+    const code = compile(fs.readFileSync(path.join(root, file), "utf8"));
+    compileFunction(code, ["require", "module", "exports"], { filename: file })(name => {
         assert(name in imports, "Unexpected dependency: " + name);
         return imports[name];
     }, module, module.exports);
@@ -27,7 +29,7 @@ const react = {
     createElement: (type, props, ...children) => ({ type, props: { ...props, children: children.flat(Infinity) } }),
     useId: () => "calendar-test",
     useMemo: fn => fn(), useCallback: fn => fn,
-    useRef: value => { const i = cursor++; return slots[i] ||= { current: value }; },
+    useRef: value => { const i = cursor++; slots[i] ||= { current: value }; return slots[i]; },
     useState: initial => { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial;
         return [slots[i], value => { const next = typeof value === "function" ? value(slots[i]) : value;
             if (!Object.is(slots[i], next)) { slots[i] = next; dirty = true; } }]; },
@@ -147,11 +149,15 @@ for (const palette of [...Object.values(theme.PALETTES), ...Object.values(theme.
     reset();
     const date = { dateString: "2026-01-30", day: 30 };
     let selectedDate;
-    const cell = draw(visuals.CalendarDateCell, { date, state: "disabled", marking: { periods }, onPress: value => selectedDate = value });
+    const cell = draw(visuals.CalendarDateCell, { date, state: "disabled", marking: { periods }, onPress: value => { selectedDate = value; } });
     cell.props.onPress(); assert.equal(selectedDate, date, "Adjacent-month cells retain their date callback");
     assert.equal(cell.props.disabled, false);
-    assert.equal(merge(cell.props.style).width, "100%");
-    assert.equal(merge(cell.props.style).marginHorizontal, undefined, "Hit targets cannot exceed their column width");
+    assert.equal(merge(cell.props.style({ pressed: false })).width, "100%");
+    assert.equal(merge(cell.props.style({ pressed: false })).marginHorizontal, undefined, "Hit targets cannot exceed their column width");
+    assert.notEqual(merge(cell.props.style({ pressed: true })).backgroundColor, merge(cell.props.style({ pressed: false })).backgroundColor, "Flat cells retain immediate press feedback");
+    assert.equal(draw(visuals.CalendarDateCell, { date, marking: { selected: true } }).props["aria-pressed"], true, "The selected date is announced");
+    const spoken = draw(visuals.CalendarDateCell, { date, marking: { periods: [{ color: "#2066de", accessibilityCategory: "vaccination" }] } });
+    assert.match(spoken.props.accessibilityLabel, /vaccination/, "Event categories are available to screen readers");
     const bands = nodes(cell).filter(node => merge(node.props.style).height === 2.5);
     assert.deepEqual(bands.map(node => merge(node.props.style).backgroundColor), periods.map(period => period.color));
     assert.equal(merge(bands[0].props.style).borderTopLeftRadius, 0);
@@ -253,16 +259,4 @@ assert.equal(animations.at(-1).duration, 180);
 reduced = true;
 draw(visuals.CalendarControl, { active: false });
 assert.equal(animations.length, 1, "Reduced motion settles date selection immediately");
-reset(); reduced = false;
-draw(visuals.CalendarMonthTransition, { month: "2026-01", width: 375 });
-assert.equal(animations.length, 0, "No initial entrance animation");
-draw(visuals.CalendarMonthTransition, { month: "2026-02", width: 375 });
-assert.equal(animations.at(-1).duration, 240);
-draw(visuals.CalendarMonthTransition, { month: "2026-03", width: 375 });
-assert.equal(animations.length, 2, "Rapid navigation replaces the transition");
-draw(visuals.CalendarMonthTransition, { month: "2026-04", width: 320 });
-assert.equal(animations.length, 2, "Resize settles immediately");
-reduced = true;
-draw(visuals.CalendarMonthTransition, { month: "2026-05", width: 320 });
-assert.equal(animations.length, 2, "Reduced motion skips translation and fading");
 console.log("Calendar checks passed: six themes, picker draft/cancel/commit, leap years, clamping, year rollover, markers, adjacent dates and reduced motion.");

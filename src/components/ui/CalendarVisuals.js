@@ -1,4 +1,4 @@
-import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { useTheme } from "../../context/ThemeContext";
@@ -43,9 +43,8 @@ export function CalendarControl({ ref: controlRef, active = false, kind = "contr
         aria-expanded={props.accessibilityState?.expanded}
         onPressIn={() => press(true)} onPressOut={() => press(false)}
         onFocus={focus} onKeyDown={focus} onBlur={() => { setFocused(false); press(false); }}
-        style={[{ minHeight: MIN_TOUCH, borderRadius, justifyContent: "center", alignItems: "center" }, style,
-            Platform.OS === "web" && { outlineStyle: focused ? "solid" : "none", outlineWidth: 2,
-                outlineOffset: 2, outlineColor: p.focus }]}>
+        style={[styles.control, { borderRadius }, style,
+            Platform.OS === "web" && [focused ? styles.focused : styles.unfocused, { outlineColor: p.focus }]]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius,
             ...(kind === "day" ? { left: 2, right: 2 } : {}),
             boxShadow: pressed ? p.pressedShadow : active ? p.activeShadow : kind === "day" ? p.dayShadow : p.controlShadow,
@@ -64,8 +63,8 @@ export function CalendarArtwork({ information = false }) {
     const p = colors.calendarSurface;
     const id = "calendar-info-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
     if (!information) return <Image accessible={false} source={require("../../assets/navbar/calendar-blue.png")}
-        style={{ width: 29, height: 29 }} resizeMode="contain" />;
-    return <Svg aria-hidden pointerEvents="none" width={29} height={29} viewBox="0 0 32 32" style={{ position: "relative" }}>
+        style={styles.calendarIcon} resizeMode="contain" />;
+    return <Svg aria-hidden pointerEvents="none" width={29} height={29} viewBox="0 0 32 32" style={styles.calendarArtwork}>
         <Defs><LinearGradient id={id} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
             {p.active.map((color, index) => <Stop key={index} offset={index / (p.active.length - 1)} stopColor={color} />)}
         </LinearGradient></Defs>
@@ -80,54 +79,42 @@ export function CalendarDateCell({ date, state, marking = {}, onPress, onLongPre
     const p = colors.calendarSurface;
     const selected = Boolean(marking.selected);
     const disabled = Boolean(marking.disabled || marking.disableTouchEvent);
-    const muted = state === "disabled" && !selected;
     const periods = marking.periods || [];
-    return <CalendarControl kind="day" active={selected} style={styles.day} disabled={disabled}
+    const spoken = periods.map(period => period.accessibilityCategory).filter(Boolean);
+    const label = accessibilityLabel || date.dateString;
+    return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={spoken.length ? label + ". " + spoken.join(", ") : label}
+        accessibilityState={{ selected, disabled }} aria-pressed={selected} disabled={disabled}
         onPress={() => onPress?.(date)} onLongPress={onLongPress ? () => onLongPress(date) : undefined}
-        accessibilityRole="button" accessibilityLabel={accessibilityLabel} testID={testID}
-        accessibilityState={{ selected, disabled }}>
-        <Text style={[styles.dayText, { color: selected ? p.onActive : muted ? p.muted : p.text }]}>{children ?? date.day}</Text>
+        style={({ pressed }) => [styles.day, styles.flatDay, {
+            backgroundColor: selected ? p.active[1] : pressed ? p.control[1] : "transparent",
+            borderColor: state === "today" && !selected ? p.focus : "transparent",
+            opacity: pressed && selected ? .78 : 1,
+        }]}>
+        <Text style={[styles.dayText, { color: selected ? p.onActive : state === "disabled" ? p.secondary : p.text }]}>
+            {children ?? date.day}
+        </Text>
         {periods.length > 0 && <View pointerEvents="none" style={styles.markers}>
-            {periods.map((period, index) => <View key={index} style={[styles.marker,
-                selected && { boxShadow: `0 0 0 1px ${p.markerBacking}` }, {
-                    backgroundColor: period.color,
-                    borderTopLeftRadius: period.startingDay ? 3 : 0,
-                    borderBottomLeftRadius: period.startingDay ? 3 : 0,
-                    borderTopRightRadius: period.endingDay ? 3 : 0,
-                    borderBottomRightRadius: period.endingDay ? 3 : 0,
-                    marginLeft: period.startingDay ? 3 : 0,
-                    marginRight: period.endingDay ? 3 : 0,
-                }]} />)}
+            {periods.map((period, index) => <View key={index} style={[styles.marker, {
+                backgroundColor: period.color,
+                borderColor: p.markerBacking,
+            }, period.startingDay && styles.markerStart, period.endingDay && styles.markerEnd,
+                selected && styles.selectedMarker]} />)}
         </View>}
-    </CalendarControl>;
-}
-
-export function CalendarMonthTransition({ month, width, children }) {
-    const reduced = useReducedMotion();
-    const position = useRef(new Animated.Value(0)).current;
-    const previous = useRef({ month, width });
-    useLayoutEffect(() => {
-        position.stopAnimation();
-        const changed = previous.current.month !== month;
-        const resized = previous.current.width !== width;
-        const direction = month > previous.current.month ? 1 : -1;
-        previous.current = { month, width };
-        if (reduced !== false || resized || !changed) position.setValue(0);
-        else {
-            position.setValue(direction);
-            Animated.timing(position, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic),
-                useNativeDriver: Platform.OS !== "web", isInteraction: false }).start();
-        }
-        return () => position.stopAnimation();
-    }, [month, width, reduced, position]);
-    const motion = useMemo(() => ({ transform: [{ translateX: position.interpolate({ inputRange: [-1, 0, 1], outputRange: [-8, 0, 8] }) }],
-        opacity: position.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.65, 1, 0.65] }) }), [position]);
-    return <Animated.View style={motion}>{children}</Animated.View>;
+    </Pressable>;
 }
 
 const styles = StyleSheet.create({
+    control: { minHeight: MIN_TOUCH, justifyContent: "center", alignItems: "center" },
+    focused: { outlineStyle: "solid", outlineWidth: 2, outlineOffset: 2 },
+    unfocused: { outlineStyle: "none", outlineWidth: 2, outlineOffset: 2 },
+    calendarIcon: { width: 29, height: 29 },
+    calendarArtwork: { position: "relative" },
     day: { width: "100%", height: MIN_TOUCH },
+    flatDay: { borderWidth: 1, borderRadius: 8, alignItems: "center", justifyContent: "center" },
     dayText: { ...type.label, fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
     markers: { position: "absolute", bottom: 3, left: "18%", right: "18%", gap: 1 },
-    marker: { height: 2.5 },
+    marker: { height: 2.5, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+    markerStart: { borderTopLeftRadius: 3, borderBottomLeftRadius: 3, marginLeft: 3 },
+    markerEnd: { borderTopRightRadius: 3, borderBottomRightRadius: 3, marginRight: 3 },
+    selectedMarker: { borderWidth: StyleSheet.hairlineWidth },
 });

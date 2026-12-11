@@ -1,7 +1,7 @@
 import RecordIcon from "./ui/RecordIcon";
 import { settingsSelectionStyle, recordItemStyle } from "../theme";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, useWindowDimensions } from "react-native";
 import Modal from "./ui/AppModal";
 import { Ionicons } from "@expo/vector-icons";
 import { Calendar } from "react-native-calendars";
@@ -26,8 +26,7 @@ import RecordFormSheet, { DeleteConfirmation, RecordFormGroup, RecordFormRow } f
 import PlanDetail from "./ui/PlanDetail";
 import SwipeActionRow from "./ui/SwipeActionRow";
 import { shortDate, shortTime, shiftMonthClamped, todayLocal } from "../utils/dates";
-import { plannedEnd } from "../utils/medication";
-import { CalendarArtwork, CalendarControl, CalendarDateCell, CalendarMonthTransition, CalendarSurface } from "./ui/CalendarVisuals";
+import { CalendarArtwork, CalendarControl, CalendarDateCell, CalendarSurface } from "./ui/CalendarVisuals";
 
 // Category -> theme-derived marker/accent color. Kept to semantic status tones
 // (not brand hex) so it stays consistent across the girl/boy palette switch.
@@ -166,6 +165,7 @@ export default function CalendarView({ profile, onNavigate }) {
                     .slice(0, 3)
                     .map((event) => ({
                         color: categoryColor(colors, event.category),
+                        accessibilityCategory: event.category,
                         startingDay: !event.rangeStart || date === event.rangeStart || dayOfWeek === 1,
                         endingDay: !event.rangeEnd || date === event.rangeEnd || dayOfWeek === 0,
                     })),
@@ -411,7 +411,7 @@ export default function CalendarView({ profile, onNavigate }) {
                     </Text>
                 </View> : null}
                 {ev.category !== "custom" ? <RecordIcon category={ev.category} record={ev.sourceRecord} size={32} /> : null}
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.eventCopy}>
                     <Text style={styles.eventTitle} numberOfLines={2} ellipsizeMode="tail">
                         {ev.title}
                     </Text>
@@ -465,7 +465,7 @@ export default function CalendarView({ profile, onNavigate }) {
                 accessibilityLabel={`${meta.label}: ${ev.title}`}
             >
                 <Gradient accessible={false} pointerEvents="none" colors={colors.recordItem.surface}
-                    style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
+                    style={[StyleSheet.absoluteFill, styles.planFill]} />
                 {renderEventContent(ev, showDate, checklist, tone, true)}
             </TouchableOpacity>
         );
@@ -515,7 +515,7 @@ export default function CalendarView({ profile, onNavigate }) {
                     ]}
                 >
                     <Gradient accessible={false} pointerEvents="none" colors={colors.recordItem.surface}
-                        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
+                        style={[StyleSheet.absoluteFill, styles.planFill]} />
                     {renderEventContent(ev, showDate, checklist, neutral ? colors.textSecondary : tone, neutral)}
                 </View>
             </SwipeActionRow>
@@ -625,25 +625,23 @@ export default function CalendarView({ profile, onNavigate }) {
                             </Text>
                         ))}
                     </View>
-                    <CalendarMonthTransition month={selectedDate.slice(0, 7)} width={screenWidth}>
-                        <Calendar
-                            initialDate={`${selectedDate.slice(0, 7)}-01`}
-                            firstDay={1}
-                            enableSwipeMonths
-                            disableMonthChange
-                            hideArrows
-                            hideDayNames
-                            renderHeader={EmptyCalendarHeader}
-                            headerStyle={styles.hiddenCalendarHeader}
-                            dayComponent={CalendarDateCell}
-                            markingType="multi-period"
-                            markedDates={markedDates}
-                            onDayPress={(day) => setSelectedDate(day.dateString)}
-                            onMonthChange={handleMonthChange}
-                            theme={calendarTheme}
-                            style={styles.monthCalendar}
-                        />
-                    </CalendarMonthTransition>
+                    <Calendar
+                        initialDate={`${selectedDate.slice(0, 7)}-01`}
+                        firstDay={1}
+                        enableSwipeMonths
+                        disableMonthChange
+                        hideArrows
+                        hideDayNames
+                        renderHeader={EmptyCalendarHeader}
+                        headerStyle={styles.hiddenCalendarHeader}
+                        dayComponent={CalendarDateCell}
+                        markingType="multi-period"
+                        markedDates={markedDates}
+                        onDayPress={(day) => setSelectedDate(day.dateString)}
+                        onMonthChange={handleMonthChange}
+                        theme={calendarTheme}
+                        style={styles.monthCalendar}
+                    />
                 </View>
 
                 <PlansDashboardCard
@@ -801,7 +799,7 @@ export default function CalendarView({ profile, onNavigate }) {
                             <RecordFormRow label={<Text style={styles.formLabel}>Title</Text>}>
 
                             <TextInput
-                                style={[styles.formInput, { backgroundColor: "transparent", borderWidth: 0 }]}
+                                style={[styles.formInput, styles.transparentFormInput]}
                                 value={formTitle}
                                 onChangeText={setFormTitle}
                                 placeholder="e.g. Grandma's visit"
@@ -811,7 +809,7 @@ export default function CalendarView({ profile, onNavigate }) {
 
                             <RecordFormRow label={<Text style={styles.formLabel}>Description (optional)</Text>}>
 
-                            <TextInput style={[styles.formInput, { backgroundColor: "transparent", borderWidth: 0 }]} value={formDescription} onChangeText={setFormDescription} />
+                            <TextInput style={[styles.formInput, styles.transparentFormInput]} value={formDescription} onChangeText={setFormDescription} />
                             </RecordFormRow>
 
                             <RecordFormRow label={<Text style={styles.formLabel}>Date</Text>}>
@@ -852,6 +850,9 @@ const makeStyles = (colors) =>
         // transparent, not colors.background: App.js paints the page gradient.
 
         container: { flex: 1, backgroundColor: "transparent" },
+        eventCopy: { flex: 1, minWidth: 0 },
+        planFill: { borderRadius: 24 },
+        transparentFormInput: { backgroundColor: "transparent", borderWidth: 0 },
         // paddingBottom applied inline — space.xxl (32) left the last event
         // underneath the tab bar and the floating button.
         scrollContent: { padding: space.lg },
