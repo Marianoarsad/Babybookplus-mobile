@@ -114,7 +114,7 @@ assert.equal(flatten(progress.props.style).backgroundColor, undefined);
 const dot = find(progress, n => n.type === "Gradient"); assert.equal(flatten(dot.props.style).width, 9);
 for (platform of ["web", "android", "ios"]) {
     const glass = controls.OnboardingButton({ label: "Sign In", glass: true, blurTarget: {}, onPress() {} });
-    assert.equal(Boolean(find(glass, n => n.type === "Blur")), platform !== "web");
+    assert.equal(Boolean(find(glass, n => n.type === "Blur")), platform === "ios");
     const next = controls.OnboardingButton({ label: "Next", circular: true, onPress() {} });
     const visual = button(next, "Next").props.style({ pressed: false });
     assert.equal(flatten(visual).width, 60); assert.equal(flatten(visual).paddingHorizontal, 0); assert.equal(flatten(visual).paddingVertical, 0); assert.equal(flatten(visual).borderWidth, undefined);

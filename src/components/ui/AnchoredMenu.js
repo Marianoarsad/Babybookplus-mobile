@@ -1,3 +1,4 @@
+/* global globalThis */
 import { useGlassTarget } from "../../context/GlassTargetContext";
 import { measureConfirmationAnchor } from "../../utils/confirmationPosition.cjs";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -187,7 +188,7 @@ export default function AnchoredMenu({
     const showPointer = (glass || neumorphic) && !connected && Math.abs(pointerX - pointerCenter) <= 18;
     const supportsBlur = Platform.OS === "web"
         ? Boolean(globalThis.CSS?.supports?.("backdrop-filter", "blur(1px)") || globalThis.CSS?.supports?.("-webkit-backdrop-filter", "blur(1px)"))
-        : Platform.OS === "ios" || (Platform.OS === "android" && !!blurTarget);
+        : Platform.OS === "ios";
     const Content = connected || neumorphic || profilePicker ? View : React.Fragment;
     const pointer = glass && showPointer ? <View pointerEvents="none" accessible={false}
         style={[glassStyles.pointer, { left: pointerX - 10 }, aboveAnchor ? glassStyles.pointerBelow : glassStyles.pointerAbove]}>
@@ -280,7 +281,7 @@ export default function AnchoredMenu({
                 {glass && <>
                     {!profilePicker && pointer}
                     <View pointerEvents="none" style={[glassStyles.surface, connected && glassStyles.connectedSurface]}>
-                        {supportsBlur && Platform.OS !== "web" ? <BlurView blurTarget={blurTarget} blurMethod={Platform.OS === "android" ? Number(Platform.Version) < 31 ? "dimezisBlurView" : "dimezisBlurViewSdk31Plus" : undefined}
+                        {supportsBlur && Platform.OS !== "web" ? <BlurView blurTarget={blurTarget}
                                 blurReductionFactor={material.blurReductionFactor} intensity={material.blurIntensity} tint={Platform.OS === "android" ? "default" : scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
                                 style={StyleSheet.absoluteFill} /> : null}
                         <Gradient colors={supportsBlur ? material.popoverPanel : [material.fallback, material.fallback]} style={StyleSheet.absoluteFill} />

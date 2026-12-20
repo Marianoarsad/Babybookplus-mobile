@@ -203,7 +203,11 @@ for (const platform of ["web", "ios", "android"]) {
         assert.equal(flatten(scrim.props.style).backgroundColor, "transparent");
         assert(nodes(tree).some(n => n.props.material && JSON.stringify(n.props.material) === JSON.stringify({...palette.actionMenuGlass,...palette.overlayGlass})));
         assert(nodes(tree).some(n => n.type === "Path"), "Action menu has a trigger pointer");
-        if (platform !== "web") assert.equal(nodes(tree).find(n => n.type === "BlurView").props.blurTarget, target);
+        if (platform === "ios") assert.equal(nodes(tree).find(n => n.type === "BlurView").props.blurTarget, target);
+        if (platform === "android") {
+            assert(!nodes(tree).some(n => n.type === "BlurView"));
+            assert(nodes(tree).some(n => n.type === "Gradient" && n.props.colors[0] === palette.overlayGlass.fallback));
+        }
         tree = h.draw({ anchor: { x: 330, y: 720, width: 44, height: 44 } });
         style = flatten(h.panel(tree).props.style); assert(style.top < 720 - 340); assert(style.transformOrigin.endsWith("bottom"));
         h.resize({ width: 320, height: 300 }); h.safeArea({ top: 20, bottom: 20, left: 40, right: 40 });
@@ -212,7 +216,8 @@ for (const platform of ["web", "ios", "android"]) {
         assert(style.maxHeight < 340, "Short screens scroll the action rows");
         h.motion(true); h.draw(); assert.equal(h.animations.at(-1).duration, 0);
         if (platform === "android") {
-            h.sdk(30); tree = h.draw(); const legacyBlur = nodes(tree).find(n => n.type === "BlurView"); assert.equal(legacyBlur.props.blurMethod,"dimezisBlurView"); assert.equal(legacyBlur.props.intensity,100);
+            h.sdk(30);
+            assert(!nodes(h.draw()).some(n => n.type === "BlurView"));
         }
         if (platform === "web") {
             h.webBlur(false); tree = h.draw();

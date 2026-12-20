@@ -1,3 +1,4 @@
+/* global globalThis */
 import { useGlassTarget } from "../../context/GlassTargetContext";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
@@ -236,14 +237,14 @@ function WheelPickerModal({ visible, onClose, blurTarget, accessibilityLabel, ch
     }, [visible]);
     const supportsBlur = !reduceTransparency && (Platform.OS === "web"
         ? Boolean(globalThis.CSS?.supports?.("backdrop-filter", "blur(1px)") || globalThis.CSS?.supports?.("-webkit-backdrop-filter", "blur(1px)"))
-        : Platform.OS === "ios" || Platform.OS === "android" && !!blurTarget);
+        : Platform.OS === "ios");
 
     return <Modal visible={visible} transparent animationType={reducedMotion === true ? "none" : "fade"} presentationStyle="overFullScreen" statusBarTranslucent onRequestClose={onClose}>
         <View testID="date-wheel-overlay" style={[styles.datePickerBackdrop, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>
             <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close picker" testID="date-wheel-dismiss" />
             <View testID="glass-date-wheel" style={[styles.card, supportsBlur && Platform.OS === "web" && styles.webBlur]} accessibilityViewIsModal accessibilityLabel={accessibilityLabel}>
                 <View pointerEvents="none" accessible={false} style={styles.material}>
-                    {supportsBlur && Platform.OS !== "web" ? <BlurView testID="date-wheel-local-blur" blurTarget={blurTarget} blurMethod={Platform.OS === "android" ? Number(Platform.Version) < 31 ? "dimezisBlurView" : "dimezisBlurViewSdk31Plus" : undefined} intensity={material.blurIntensity} blurReductionFactor={material.blurReductionFactor}
+                    {supportsBlur && Platform.OS !== "web" ? <BlurView testID="date-wheel-local-blur" blurTarget={blurTarget} intensity={material.blurIntensity} blurReductionFactor={material.blurReductionFactor}
                         tint={Platform.OS === "android" ? "default" : scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} style={StyleSheet.absoluteFill} /> : null}
                     <Gradient colors={supportsBlur ? material.panel : [material.fallback, material.fallback]} style={StyleSheet.absoluteFill} />
                     <GlassLighting material={material} radius={28} panel />
@@ -364,7 +365,7 @@ export function DurationWheel({ value, onChange, disabled = false }) {
             durationColumnGroup: { ...base.durationColumnGroup, gap: 12, maxWidth: 360 },
             durationLabels: { ...base.durationLabels, maxWidth: 360, gap: 12 },
             wheelText: { ...base.wheelText, fontSize: 30, color: p.text }, wheelTextMuted: { color: p.secondary, opacity: 0.65 } };
-    }, [colors, fontScale]);
+    }, [colors, fontScale, p]);
     const parts = durationParts(value);
     const hours = Array.from({ length: 25 }, (_, index) => index);
     const minutes = parts.hour === 24 ? [0] : Array.from({ length: parts.hour === 0 ? 59 : 60 }, (_, index) => index + (parts.hour === 0 ? 1 : 0));

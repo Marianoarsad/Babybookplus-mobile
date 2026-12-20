@@ -46,7 +46,7 @@ export default function Dashboard({
 }) {
     const { t } = useLanguage();
     const { colors, scheme } = useTheme();
-    const nativeBlur = Platform.OS === "ios" || (Platform.OS === "android" && Number(Platform.Version) >= 31 && !!backgroundBlurTarget);
+    const nativeBlur = Platform.OS === "ios";
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const padBottom = useScreenPadBottom();
     const padTop = useScreenPadTop();
@@ -254,7 +254,6 @@ export default function Dashboard({
                 <View testID="setup-checklist" style={styles.setupCard}>
                     <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.setupMaterial}>
                         {nativeBlur ? <BlurView blurTarget={backgroundBlurTarget}
-                            blurMethod={Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined}
                             intensity={32} tint={Platform.OS === "android" ? "default" : scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
                             style={StyleSheet.absoluteFill} /> : <View style={[StyleSheet.absoluteFill, styles.setupFallback]} />}
                         <Gradient colors={colors.setupGlass.panel} style={StyleSheet.absoluteFill} />

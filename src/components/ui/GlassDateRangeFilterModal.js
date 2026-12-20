@@ -1,3 +1,4 @@
+/* global globalThis */
 import { useGlassTarget } from "../../context/GlassTargetContext";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -81,7 +82,7 @@ export default function GlassDateRangeFilterModal({ visible, title, subtitle, va
     const small = width < 350;
     const stackPreset = fontScale > 1.2 && width < 420;
     const supportsBlur = Platform.OS === "web" ? Boolean(globalThis.CSS?.supports?.("backdrop-filter", "blur(1px)") || globalThis.CSS?.supports?.("-webkit-backdrop-filter", "blur(1px)"))
-        : Platform.OS === "ios" || (Platform.OS === "android" && !!blurTarget);
+        : Platform.OS === "ios";
 
     if (!presented) return null;
     return <AppModal visible={presented} transparent animationType="none" presentationStyle="overFullScreen" statusBarTranslucent onRequestClose={back}>
@@ -95,7 +96,6 @@ export default function GlassDateRangeFilterModal({ visible, title, subtitle, va
                         transform: [{ scale: transition.interpolate({ inputRange: [0, 1], outputRange: reduced ? [1, 1] : [0.96, 1] }) }] }]}>
                     <View pointerEvents="none" accessible={false} style={[styles.material, supportsBlur && Platform.OS === "web" && styles.webBlur]}>
                         {supportsBlur && Platform.OS !== "web" ? <BlurView testID="date-filter-real-blur" blurTarget={blurTarget}
-                            blurMethod={Platform.OS === "android" ? Number(Platform.Version) < 31 ? "dimezisBlurView" : "dimezisBlurViewSdk31Plus" : undefined}
                             intensity={material.blurIntensity} blurReductionFactor={material.blurReductionFactor}
                             tint={Platform.OS === "android" ? "default" : scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} style={StyleSheet.absoluteFill} /> : null}
 

@@ -23,9 +23,9 @@ export function OnboardingButton({ label, onPress, circular = false, glass = fal
             onBlur={() => respond(false)} accessibilityRole="button" accessibilityLabel={label}
             style={({ pressed }) => [styles.button, circular && styles.circle, glass && styles.glass, pressed && styles.pressed]}>
             {glass ? <View pointerEvents="none" style={styles.glassClip}>
-                {Platform.OS === "web" ? <View style={[StyleSheet.absoluteFill, styles.webBlur]} /> :
+                {Platform.OS === "web" ? <View style={[StyleSheet.absoluteFill, styles.webBlur]} /> : Platform.OS === "android" ? null :
                     <BlurView style={StyleSheet.absoluteFill} intensity={30} tint="systemUltraThinMaterialLight"
-                        blurTarget={blurTarget} blurMethod={Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined} />}
+                        blurTarget={blurTarget} />}
             </View> : <Gradient pointerEvents="none" colors={p.primary} start={{ x: 0.2, y: 0 }} end={{ x: 0.65, y: 1 }}
                 style={[StyleSheet.absoluteFill, styles.fill, circular && { borderRadius: 30 }]} />}
             {!circular ? <Text style={[styles.label, glass && styles.glassLabel]}>{label}</Text> : null}

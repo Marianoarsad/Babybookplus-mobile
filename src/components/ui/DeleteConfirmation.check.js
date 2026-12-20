@@ -23,7 +23,7 @@ function harness({ view = "confirmation", os = "web", version = 35, blur = true,
         useState(value) { const i = cursor++; if (!(i in slots)) slots[i] = typeof value === "function" ? value() : value; return [slots[i], next => slots[i] = typeof next === "function" ? next(slots[i]) : next]; },
         useEffect(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, j) => !Object.is(v, old.deps[j]))) effects.push(() => { old?.cleanup?.(); slots[i] = { deps, cleanup: fn() }; }); } };
     class Value { constructor(v) { this.value = v; } stopAnimation() {} setValue(v) { this.value = v; } interpolate(config) { return config; } }
-    const imports = { "./GlassHeaderButton":{__esModule:true,default:"GlassHeaderButton"}, "./ScreenHeader":{__esModule:true,default:"ScreenHeader",useDetailHeader:()=>({headerProps:{},scrollProps:{},contentStyle:{}})}, "../../context/GlassTargetContext": { useGlassTarget:()=>null, GlassTargetContext: {Provider:"GlassProvider"} }, "./SheetGrabber": {__esModule:true,default:"SheetGrabber"}, "./NeumorphicCard": {__esModule:true,default:"NeumorphicCard"}, "../ui/NeumorphicCard": {__esModule:true,default:"NeumorphicCard"},
+    const imports = { "../../context/RecordCreationContext": { useRecordCreationBack: ({ onBack }) => onBack }, "./GlassHeaderButton":{__esModule:true,default:"GlassHeaderButton"}, "./ScreenHeader":{__esModule:true,default:"ScreenHeader",useDetailHeader:()=>({headerProps:{},scrollProps:{},contentStyle:{}})}, "../../context/GlassTargetContext": { useGlassTarget:()=>null, GlassTargetContext: {Provider:"GlassProvider"} }, "./SheetGrabber": {__esModule:true,default:"SheetGrabber"}, "./NeumorphicCard": {__esModule:true,default:"NeumorphicCard"}, "../ui/NeumorphicCard": {__esModule:true,default:"NeumorphicCard"},
         react: { __esModule: true, default: React, ...React },
         "react-native": { View: "View", Text: "Text", Pressable: "Pressable", TouchableOpacity: "TouchableOpacity", ScrollView: "ScrollView", Platform: { OS: os, Version: version },
             Animated: { Value, View: "AnimatedView", timing: (v, config) => ({ start: () => { animations.push(config); v.setValue(config.toValue); }, stop() {} }) },
@@ -79,13 +79,17 @@ async function check() {
         assert.equal(h.get("delete-confirmation").props.style[1].maxHeight, 506);
         h.unmount();
     }
-    const legacy = harness({os:"android",version:30,blurTarget:{}}); assert.equal(legacy.get("confirmation-panel-blur").props.blurMethod,"dimezisBlurView"); legacy.unmount();
-    for (const settings of [{ blur: false }, { os: "android" }]) {
+    for (const settings of [
+        { blur: false }, { os: "android" }, { os: "android", blurTarget: {} },
+        { os: "android", version: 30, blurTarget: {} },
+    ]) {
         const h = harness(settings); assert(!h.get("confirmation-panel-blur"));
         const gradients = nodes(h.draw()).filter(n => n.type === "Gradient");
         assert.deepEqual(gradients[0].props.colors, [theme.PALETTES.boy.overlayGlass.fallback, theme.PALETTES.boy.overlayGlass.fallback]); h.unmount();
     }
-    const native = harness({ os: "android", blurTarget: {} }); assert.equal(native.get("confirmation-panel-blur").props.blurMethod, "dimezisBlurViewSdk31Plus"); native.unmount();
+    const native = harness({ os: "ios" });
+    assert(native.get("confirmation-panel-blur"));
+    native.unmount();
     const reduceTransparency = harness({ os: "ios", transparent: false }); await Promise.resolve(); assert(!reduceTransparency.get("confirmation-panel-blur")); reduceTransparency.unmount();
     const moving = harness({ reduced: false }); assert.equal(moving.animations[0].duration, theme.motion.entrance.duration); moving.unmount();
     const reduced = harness(); assert.equal(reduced.animations.length, 0); reduced.unmount();

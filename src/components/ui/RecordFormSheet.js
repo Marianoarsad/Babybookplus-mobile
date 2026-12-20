@@ -1,3 +1,4 @@
+/* global globalThis */
 import { useRecordCreationBack } from "../../context/RecordCreationContext";
 import SheetGrabber from "./SheetGrabber";
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -175,7 +176,7 @@ export function DeleteConfirmation({ visible, inline = false, title, message, ca
     };
     const supportsBlur = !reduceTransparency && (Platform.OS === "web"
         ? Boolean(globalThis.CSS?.supports?.("backdrop-filter", "blur(1px)") || globalThis.CSS?.supports?.("-webkit-backdrop-filter", "blur(1px)"))
-        : Platform.OS === "ios" || Platform.OS === "android" && !!blurTarget);
+        : Platform.OS === "ios");
     if (!visible || !position) return null;
     const animated = reduceMotion === true ? undefined : {
         opacity: warp,
@@ -207,7 +208,7 @@ export function DeleteConfirmation({ visible, inline = false, title, message, ca
                     supportsBlur && Platform.OS === "web" && styles.webBlur, animated, !ready && { opacity: 0 }]}>
                 <View pointerEvents="none" style={styles.material}>
                     {supportsBlur && Platform.OS !== "web" ? <BlurView testID="confirmation-panel-blur" blurTarget={blurTarget}
-                        blurMethod={Platform.OS === "android" ? Number(Platform.Version) < 31 ? "dimezisBlurView" : "dimezisBlurViewSdk31Plus" : undefined} intensity={p.blurIntensity} blurReductionFactor={p.blurReductionFactor}
+                        intensity={p.blurIntensity} blurReductionFactor={p.blurReductionFactor}
                         tint={Platform.OS === "android" ? "default" : scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"} style={StyleSheet.absoluteFill} /> : null}
                     <Gradient colors={supportsBlur ? p.panel : [p.fallback, p.fallback]} style={StyleSheet.absoluteFill} />
                     <GlassLighting material={p} radius={28} panel />

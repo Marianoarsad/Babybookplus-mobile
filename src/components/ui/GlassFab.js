@@ -14,7 +14,8 @@ export default function GlassFab({ onPress, style, blurTarget, accessibilityLabe
     const glyph = colors.fab;
     const styles = useMemo(() => makeStyles(material), [material]);
     const webGlass = azure && Platform.OS === "web";
-    const Glass = webGlass ? View : BlurView;
+    const androidStatic = Platform.OS === "android";
+    const Glass = webGlass || androidStatic ? View : BlurView;
     const id = `fab-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
     const pressure = useRef(new Animated.Value(0)).current;
     const pressed = useRef(false);
@@ -74,12 +75,12 @@ export default function GlassFab({ onPress, style, blurTarget, accessibilityLabe
         <Animated.View pointerEvents="none" style={[styles.face, {
             transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: reduceMotion ? [1, 1] : [1, 0.95] }) }],
         }]}>
-            <Glass {...(webGlass ? { testID: "azure-fab-backdrop" } : { blurTarget,
-                blurMethod: Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined,
+            <Glass {...(Glass === BlurView ? {
+                blurTarget,
                 intensity: azure ? 40 : 76,
                 tint: azure ? "default" : scheme === "dark" ? "systemMaterialDark" : "systemMaterialLight",
-                })}
-                style={[styles.glass, webGlass && styles.webGlass]}>
+            } : { testID: webGlass ? "azure-fab-backdrop" : "android-static-add-backdrop" })}
+                style={[styles.glass, webGlass && styles.webGlass, androidStatic && azure && styles.staticGlass]}>
                 <Svg style={azure && styles.reflections} width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>
                     <Defs>
                         {!azure && <RadialGradient id={id + "-surface"} cx="32%" cy="22%" r="90%">
@@ -219,6 +220,7 @@ const makeStyles = (material) => StyleSheet.create({
     shadow: { ...StyleSheet.absoluteFill, borderRadius: 28, borderCurve: "continuous", boxShadow: material.shadow },
     face: { ...StyleSheet.absoluteFill },
     glass: { flex: 1, overflow: "hidden", borderRadius: 28, borderCurve: "continuous" },
+    staticGlass: { backgroundColor: material.tint },
     webGlass: { backdropFilter: "blur(8px) saturate(120%)", WebkitBackdropFilter: "blur(8px) saturate(120%)", backgroundColor: material.tint },
     reflections: { ...StyleSheet.absoluteFill },
 });

@@ -57,12 +57,16 @@ const restricted=harness({value:"2026-10-01",minimumDate:"2026-10-05",maximumDat
 assert.deepEqual(restricted.columns()[0].props.values,[10,15]);assert.equal(restricted.columns()[0].props.value,10);assert(nodes(restricted.draw()).some(n=>n.props.children.includes("context modes")));restricted.unmount();
 const empty=harness({availableDates:[]});assert.equal(empty.columns().length,0);assert(empty.button("Done").props.disabled);empty.unmount();
 const bounded=harness({minimumDate:"2024-03-10",maximumDate:"2024-09-15"});bounded.columns()[1].props.onChange(12);assert.equal(bounded.columns()[1].props.value,9);assert.equal(bounded.columns()[0].props.value,15);bounded.unmount();
-for(const setting of[{blur:false},{os:"android"},{transparent:false}]){
+for (const setting of [
+    { blur: false }, { os: "android" }, { os: "android", blurTarget: {} },
+    { os: "android", version: 30, blurTarget: {} }, { os: "android", inheritedTarget: { current: "form" } },
+    { transparent: false },
+]) {
  const h=harness(setting);assert(!style(h.get("glass-date-wheel")).backdropFilter);assert(!h.get("date-wheel-local-blur"));const g=nodes(h.draw()).find(n=>n.type==="Gradient");assert.deepEqual(g.props.colors,[theme.PALETTES.boy.overlayGlass.fallback,theme.PALETTES.boy.overlayGlass.fallback]);h.unmount();
 }
-const inherited=harness({os:"android",inheritedTarget:{current:"form"}});assert.equal(inherited.get("date-wheel-local-blur").props.blurTarget.current,"form");inherited.unmount();
-const legacy=harness({os:"android",version:30,blurTarget:{}});assert.equal(legacy.get("date-wheel-local-blur").props.blurMethod,"dimezisBlurView");assert.equal(legacy.get("date-wheel-local-blur").props.intensity,100);assert.equal(legacy.get("date-wheel-local-blur").props.blurReductionFactor,4);legacy.unmount();
-const native=harness({os:"android",blurTarget:{}});assert.equal(native.get("date-wheel-local-blur").props.blurMethod,"dimezisBlurViewSdk31Plus");native.unmount();
+const inherited = harness({ os: "ios", inheritedTarget: { current: "form" } });
+assert.equal(inherited.get("date-wheel-local-blur").props.blurTarget.current, "form");
+inherited.unmount();
 const ios=harness({os:"ios",transparent:false});ios.draw();await Promise.resolve();assert(!ios.get("date-wheel-local-blur"));ios.unmount();
 const reduced=harness({reduced:true});assert.equal(reduced.draw().props.animationType,"none");assert(reduced.columns().every(n=>n.props.reducedMotion));reduced.unmount();
 let chosen=[];const wheel=harness({view:"wheel",onChange:v=>chosen.push(v)}),scroll=()=>nodes(wheel.draw()).find(n=>n.type==="ScrollView"),moves=[];

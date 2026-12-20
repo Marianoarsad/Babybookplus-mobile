@@ -177,7 +177,7 @@ const focusEvent = (visible) => ({ currentTarget: { matches: selector => { asser
     }
     const native = harness("boy", "dark", "android");
     let tree = native.draw();
-    assert.equal(nodes(tree, "BlurView")[0].props.blurMethod, "dimezisBlurViewSdk31Plus");
+    assert.equal(nodes(tree, "BlurView").length, 0);
     native.resolve(false); await Promise.resolve(); tree = native.draw();
     tree.props.onPressIn({});
     assert.equal(native.animations.at(-1).options.useNativeDriver, true);
@@ -186,10 +186,15 @@ const focusEvent = (visible) => ({ currentTarget: { matches: selector => { asser
         const glass = harness("girl", "dark", platform);
         const tree = glass.draw({ appearance: "azureGlass" });
         const blur = nodes(tree, "BlurView")[0];
-        assert.equal(blur.props.intensity, 40);
-        assert.equal(blur.props.tint, "default");
-        assert.equal(blur.props.blurTarget, "target");
-        assert.equal(blur.props.blurMethod, platform === "android" ? "dimezisBlurViewSdk31Plus" : undefined);
+        if (platform === "android") {
+            assert.equal(blur, undefined);
+            const backdrop = nodes(tree, "View").find(node => node.props.testID === "android-static-add-backdrop");
+            assert.equal(backdrop.props.style.at(-1).backgroundColor, glass.colors.globalFabGlass.tint);
+        } else {
+            assert.equal(blur.props.intensity, 40);
+            assert.equal(blur.props.tint, "default");
+            assert.equal(blur.props.blurTarget, "target");
+        }
         assert.equal(nodes(tree, "ClipPath").length, 1);
         assert.equal(nodes(tree, "Circle").filter(node => node.props.fill === "none").length, 1);
         glass.cleanup();
